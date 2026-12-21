@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CLIENTS_PAGE_SIZE, cleanSearchTerm, parseAvailableBalance, profileSchema } from "./account-rules";
-import { adjustAccountBalance, approveAccount, deleteAccount, getClientAuthMetaMap, isAdmin, requireAdmin, setAccountStatus } from "./clients.server";
+import { CLIENTS_PAGE_SIZE, cleanSearchTerm, createClientSchema, parseAvailableBalance, profileSchema } from "./account-rules";
+import { adjustAccountBalance, approveAccount, createClientAccount, deleteAccount, getClientAuthMetaMap, isAdmin, requireAdmin, setAccountStatus } from "./clients.server";
 
 const PROFILE_COLUMNS =
   "id,email,full_name,phone,country,city,occupation,investment_focus,status,created_at,updated_at";
@@ -158,6 +158,14 @@ export const setClientStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
     return setAccountStatus(context.userId, data.userId, data.status);
+  });
+
+export const createClient = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => createClientSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    return createClientAccount(data);
   });
 
 export const removeClient = createServerFn({ method: "POST" })

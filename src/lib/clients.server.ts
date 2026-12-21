@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { canManageAccount, computeNextBalance, parseAvailableBalance } from "./account-rules";
+import { canManageAccount, computeNextBalance, parseAvailableBalance, type CreateClientInput } from "./account-rules";
 
 export type ActionResult = { ok: true; balance?: number } | { ok: false; error: string };
 
@@ -132,6 +132,46 @@ export async function setAccountStatus(
     return { ok: false, error: "The account could not be updated. Please try again." };
   }
   return { ok: true };
+}
+
+/** Call only after requireAdmin has verified the caller. */
+export async function createClientAccount(input: CreateClientInput): Promise<ActionResult> {
+  const balance = parseAvailableBalance(input.initial_balance);
+  const { data, error } = await supabaseAdmin.auth.admin.createUser({
+    email: input.email.trim().toLowerCase(),
+    password: input.password,
+    email_confirm: true,
+    user_metadata: {
+      full_name: input.full_name.trim(),
+      approval_status: "approved",
+      available_balance: balance,
+    },
+  });
+  if (error || !data.user) {
+    const msg = error?.message?.toLowerCase() ?? "";
+    if (msg.includes("already") || msg.includes("exists") || msg.includes("registered")) {
+      return { ok: false, error: "An account with this email already exists." };
+    }
+    console.error("createClientAccount", error?.message);
+    return { ok: false, error: "The client account could not be created. Please try again." };
+  }
+
+  // Ensure profile row reflects the full name and active status even if trigger ran asynchronously.
+  const { error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .upsert(
+      {
+        id: data.user.id,
+        email: input.email.trim().toLowerCase(),
+        full_name: input.full_name.trim(),
+        status: "active",
+      },
+      { onConflict: "id" },
+    );
+  if (profileError) {
+    console.error("createClientAccount profile", profileError.message);
+  }
+  return { ok: true, balance };
 }
 
 /** Call only after requireAdmin has verified the caller. */

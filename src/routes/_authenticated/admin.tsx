@@ -2,17 +2,19 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { Ban, Clock, Eye, Minus, MoreHorizontal, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, Users, UserX, Wallet } from "lucide-react";
+import { Ban, Clock, Eye, Minus, MoreHorizontal, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { CLIENTS_PAGE_SIZE, computeNextBalance } from "@/lib/account-rules";
-import { adjustClientBalance, approveClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
+import { CLIENTS_PAGE_SIZE, computeNextBalance, createClientSchema, MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
+import { adjustClientBalance, approveClient, createClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
+import { PasswordInput } from "@/components/PasswordInput";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -94,8 +96,15 @@ function AdminPage() {
   const [adjusting, setAdjusting] = useState<ClientProfile | null>(null);
   const [balanceOp, setBalanceOp] = useState<"increase" | "decrease">("increase");
   const [balanceAmount, setBalanceAmount] = useState("1000");
+  const [creatingOpen, setCreatingOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newBalance, setNewBalance] = useState("0");
+  const [createError, setCreateError] = useState("");
 
   const list = useServerFn(listClients);
+  const create = useServerFn(createClient);
   const approve = useServerFn(approveClient);
   const adjustBalance = useServerFn(adjustClientBalance);
   const changeStatus = useServerFn(setClientStatus);
@@ -153,6 +162,41 @@ function AdminPage() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update balance."),
   });
 
+  const createMutation = useMutation({
+    mutationFn: async (input: { full_name: string; email: string; password: string; initial_balance: number }) => {
+      const result = await create({ data: input });
+      if (!result.ok) throw new Error(result.error);
+      return input;
+    },
+    onSuccess: async (input) => {
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
+      toast.success(`Created account for ${input.full_name}`);
+      setCreatingOpen(false);
+      setNewName("");
+      setNewEmail("");
+      setNewPassword("");
+      setNewBalance("0");
+      setCreateError("");
+    },
+    onError: (error) => setCreateError(error instanceof Error ? error.message : "Could not create user."),
+  });
+
+  function handleCreateSubmit(event: FormEvent) {
+    event.preventDefault();
+    setCreateError("");
+    const parsed = createClientSchema.safeParse({
+      full_name: newName,
+      email: newEmail,
+      password: newPassword,
+      initial_balance: Number(newBalance || 0),
+    });
+    if (!parsed.success) {
+      setCreateError(parsed.error.issues[0]?.message ?? "Check the form fields and try again.");
+      return;
+    }
+    createMutation.mutate(parsed.data);
+  }
+
   function openBalanceDialog(client: ClientProfile, operation: "increase" | "decrease" = "increase") {
     setAdjusting(client);
     setBalanceOp(operation);
@@ -186,9 +230,22 @@ function AdminPage() {
             <h1 className="text-3xl sm:text-4xl">Client directory</h1>
             <p className="text-sm text-muted-foreground">Oversee registered client accounts, access status, and profile records.</p>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-card/55 px-3.5 py-1.5 font-mono text-xs text-muted-foreground backdrop-blur-md">
-            <ShieldCheck size={14} className="text-primary" aria-hidden="true" />
-            <span>Elevated access</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-card/55 px-3.5 py-1.5 font-mono text-xs text-muted-foreground backdrop-blur-md">
+              <ShieldCheck size={14} className="text-primary" aria-hidden="true" />
+              <span>Elevated access</span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setCreateError("");
+                setCreatingOpen(true);
+              }}
+            >
+              <UserPlus size={15} aria-hidden="true" />
+              Create user
+            </Button>
           </div>
         </div>
 
@@ -317,7 +374,7 @@ function AdminPage() {
                                     ) : (
                                       <DropdownMenuItem onSelect={() => setConfirming({ client, action: "suspend" })}><Ban aria-hidden="true" /> Suspend account</DropdownMenuItem>
                                     )}
-                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirming({ client, action: "remove" })}><Trash2 aria-hidden="true" /> Remove account</DropdownMenuItem>
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirming({ client, action: "remove" })}><Trash2 aria-hidden="true" /> Delete user</DropdownMenuItem>
                                   </>
                                 )}
                               </DropdownMenuContent>
@@ -343,6 +400,75 @@ function AdminPage() {
           )}
         </section>
       </main>
+
+      <Dialog open={creatingOpen} onOpenChange={(open) => { if (!open && !createMutation.isPending) setCreatingOpen(false); }}>
+        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="!mt-0 !text-xl">Create client user</DialogTitle>
+            <DialogDescription>
+              Provision a pre-approved Vellum Capital client profile with immediate portal access.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-4" onSubmit={handleCreateSubmit} noValidate>
+            {createError && (
+              <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {createError}
+              </p>
+            )}
+            <div className="grid gap-1.5">
+              <Label htmlFor="create-full-name">Full name</Label>
+              <Input
+                id="create-full-name"
+                placeholder="Henrik Lindqvist"
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                required
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="create-email">Email address</Label>
+              <Input
+                id="create-email"
+                type="email"
+                placeholder="client@institution.com"
+                value={newEmail}
+                onChange={(event) => setNewEmail(event.target.value)}
+                required
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="create-password">Temporary password</Label>
+              <PasswordInput
+                id="create-password"
+                placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                required
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="create-balance">Initial available balance (USD)</Label>
+              <Input
+                id="create-balance"
+                type="number"
+                min="0"
+                step="0.01"
+                value={newBalance}
+                onChange={(event) => setNewBalance(event.target.value)}
+                className="tabular-nums"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" className="bg-transparent" disabled={createMutation.isPending} onClick={() => setCreatingOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending}>
+                {createMutation.isPending ? "Creating…" : "Create user"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={viewing !== null} onOpenChange={(open) => { if (!open) setViewing(null); }}>
         <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-lg">
@@ -465,7 +591,7 @@ function AdminPage() {
       <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open && !action.isPending) setConfirming(null); }}>
         <AlertDialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="!mt-0 !text-xl">{confirming?.action === "remove" ? "Remove this account?" : "Suspend this account?"}</AlertDialogTitle>
+            <AlertDialogTitle className="!mt-0 !text-xl">{confirming?.action === "remove" ? "Delete this user?" : "Suspend this account?"}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirming?.action === "remove"
                 ? `${confirming.client.full_name || confirming.client.email} and their profile will be permanently deleted. This can't be undone.`
@@ -479,7 +605,7 @@ function AdminPage() {
               disabled={action.isPending}
               onClick={(event) => { event.preventDefault(); if (confirming) action.mutate(confirming); }}
             >
-              {action.isPending ? "Working…" : confirming?.action === "remove" ? "Remove account" : "Suspend account"}
+              {action.isPending ? "Working…" : confirming?.action === "remove" ? "Delete user" : "Suspend account"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

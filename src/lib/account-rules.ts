@@ -28,6 +28,14 @@ export type ProfileInput = z.infer<typeof profileSchema>;
 
 export const MIN_PASSWORD_LENGTH = 8;
 
+export const createClientSchema = z.object({
+  full_name: z.string().trim().min(2, "Enter the client's full name").max(120, "Name is too long"),
+  email: z.string().trim().email("Enter a valid email address").max(255, "Email is too long"),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`),
+  initial_balance: z.number().finite().min(0, "Balance cannot be negative").max(100_000_000),
+});
+export type CreateClientInput = z.infer<typeof createClientSchema>;
+
 export function accountDestination(isAdmin: boolean): "/admin" | "/account" {
   return isAdmin ? "/admin" : "/account";
 }

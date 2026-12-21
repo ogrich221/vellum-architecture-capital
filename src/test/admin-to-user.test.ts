@@ -4,6 +4,7 @@ import { computeNextBalance, parseAvailableBalance } from "@/lib/account-rules";
 const mockGetUserById = vi.fn();
 const mockUpdateUserById = vi.fn();
 const mockListUsers = vi.fn();
+const mockCreateUser = vi.fn();
 const mockDeleteUser = vi.fn();
 const mockFrom = vi.fn();
 
@@ -14,6 +15,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         getUserById: (...args: unknown[]) => mockGetUserById(...args),
         updateUserById: (...args: unknown[]) => mockUpdateUserById(...args),
         listUsers: (...args: unknown[]) => mockListUsers(...args),
+        createUser: (...args: unknown[]) => mockCreateUser(...args),
         deleteUser: (...args: unknown[]) => mockDeleteUser(...args),
       },
     },
@@ -24,6 +26,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 import {
   adjustAccountBalance,
   approveAccount,
+  createClientAccount,
   deleteAccount,
   getClientAuthMetaMap,
   setAccountStatus,
@@ -170,5 +173,54 @@ describe("Admin-to-user server operations", () => {
     const map = await getClientAuthMetaMap();
     expect(map.get("u1")).toEqual({ approval_status: "pending", available_balance: 0 });
     expect(map.get("u2")).toEqual({ approval_status: "approved", available_balance: 14250.75 });
+  });
+
+  it("creates a pre-approved client account with initial balance and rejects duplicates", async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    mockFrom.mockImplementation((table: string) => (table === "profiles" ? { upsert } : {}));
+    mockCreateUser.mockResolvedValue({
+      data: { user: { id: "new-user-1" } },
+      error: null,
+    });
+
+    const created = await createClientAccount({
+      full_name: "Elena Volkov",
+      email: "Elena@Institution.com",
+      password: "Password123!",
+      initial_balance: 5000,
+    });
+
+    expect(created).toEqual({ ok: true, balance: 5000 });
+    expect(mockCreateUser).toHaveBeenCalledWith({
+      email: "elena@institution.com",
+      password: "Password123!",
+      email_confirm: true,
+      user_metadata: {
+        full_name: "Elena Volkov",
+        approval_status: "approved",
+        available_balance: 5000,
+      },
+    });
+    expect(upsert).toHaveBeenCalledWith(
+      {
+        id: "new-user-1",
+        email: "elena@institution.com",
+        full_name: "Elena Volkov",
+        status: "active",
+      },
+      { onConflict: "id" },
+    );
+
+    mockCreateUser.mockResolvedValue({
+      data: { user: null },
+      error: { message: "User already registered" },
+    });
+    const dup = await createClientAccount({
+      full_name: "Elena Volkov",
+      email: "elena@institution.com",
+      password: "Password123!",
+      initial_balance: 0,
+    });
+    expect(dup).toEqual({ ok: false, error: "An account with this email already exists." });
   });
 });
