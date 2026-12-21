@@ -331,7 +331,7 @@ function AccountPage() {
                 </SheetTrigger>
                 <SheetContent
                   side="right"
-                  className="w-full overflow-y-auto border-white/15 bg-card/95 backdrop-blur-2xl sm:max-w-lg"
+                  className="w-[94vw] overflow-y-auto border-white/15 bg-card/95 backdrop-blur-2xl sm:max-w-lg"
                 >
                   <SheetHeader className="border-b border-white/10 pb-4 text-left">
                     <div className="eyebrow">Account Vault</div>

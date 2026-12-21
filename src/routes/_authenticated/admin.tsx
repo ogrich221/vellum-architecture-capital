@@ -345,7 +345,7 @@ function AdminPage() {
       </main>
 
       <Dialog open={viewing !== null} onOpenChange={(open) => { if (!open) setViewing(null); }}>
-        <DialogContent className="border-white/15 bg-card/85 backdrop-blur-xl">
+        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="!mt-0 !text-xl">{viewing?.full_name || "Name not provided"}</DialogTitle>
             <DialogDescription>{viewing?.email}</DialogDescription>
@@ -371,7 +371,7 @@ function AdminPage() {
       </Dialog>
 
       <Dialog open={adjusting !== null} onOpenChange={(open) => { if (!open && !balanceMutation.isPending) setAdjusting(null); }}>
-        <DialogContent className="border-white/15 bg-card/85 backdrop-blur-xl">
+        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="!mt-0 !text-xl">Adjust available balance</DialogTitle>
             <DialogDescription>
@@ -463,7 +463,7 @@ function AdminPage() {
       </Dialog>
 
       <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open && !action.isPending) setConfirming(null); }}>
-        <AlertDialogContent className="border-white/15 bg-card/85 backdrop-blur-xl">
+        <AlertDialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="!mt-0 !text-xl">{confirming?.action === "remove" ? "Remove this account?" : "Suspend this account?"}</AlertDialogTitle>
             <AlertDialogDescription>

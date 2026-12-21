@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { Home, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { HistoryNav } from "@/components/HistoryNav";
@@ -33,21 +33,32 @@ export function AppHeader({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-deep/75 backdrop-blur-xl">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <div className="flex h-[72px] items-center justify-between gap-4">
+      <div className="mx-auto max-w-6xl px-4 sm:px-8">
+        <div className="flex min-h-[68px] items-center justify-between gap-3 py-2">
           <BrandLink />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <HistoryNav fallbackTo="/" />
-            <Button variant="outline" size="sm" className="border-white/15 bg-white/[0.03] backdrop-blur-sm hover:bg-white/[0.08]" onClick={handleSignOut}>
-              <LogOut aria-hidden="true" /> Sign out
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-9 border-white/15 bg-white/[0.03] px-2.5 backdrop-blur-sm hover:bg-white/[0.08] sm:px-3"
+              onClick={handleSignOut}
+              aria-label="Sign out"
+            >
+              <LogOut size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">Sign out</span>
             </Button>
           </div>
         </div>
-        <nav aria-label="Account navigation" className="flex gap-6">
+        <nav aria-label="Account navigation" className="flex items-center gap-5 overflow-x-auto">
+          <Link to="/" className={`${tabClass} inline-flex shrink-0 items-center gap-1.5`}>
+            <Home size={14} aria-hidden="true" />
+            <span>Home</span>
+          </Link>
           {isAdmin ? (
-            <Link to="/admin" className={tabClass}>Admin dashboard</Link>
+            <Link to="/admin" className={`${tabClass} shrink-0`}>Admin dashboard</Link>
           ) : (
-            <Link to="/account" className={tabClass}>My profile</Link>
+            <Link to="/account" className={`${tabClass} shrink-0`}>My profile</Link>
           )}
         </nav>
       </div>

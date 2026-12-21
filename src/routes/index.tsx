@@ -85,7 +85,7 @@ function Homepage() {
             <a href="#approach" onClick={() => setMenuOpen(false)}>{t('Our approach')}</a>
             <a href="#opportunities" onClick={() => setMenuOpen(false)}>{t('Opportunities')}</a>
             <a href="#why-vellum" onClick={() => setMenuOpen(false)}>{t('Why Vellum')}</a>
-            {sessionUser ? <Link to="/account">{t('My account')}</Link> : <Link to="/auth">{t('Client sign in')}</Link>}
+            {sessionUser ? <Link to="/account" onClick={() => setMenuOpen(false)}>{t('My account')}</Link> : <Link to="/auth" onClick={() => setMenuOpen(false)}>{t('Client sign in')}</Link>}
           </nav>
           <a className="header-contact" href={`mailto:${contact}`}>{t('Let’s talk')}{' '}<ArrowUpRight size={16} /></a>
           {ready && <button className="menu-button" aria-label={t(menuOpen ? 'Close menu' : 'Open menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>}
