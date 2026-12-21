@@ -91,6 +91,7 @@ export async function adjustAccountBalance(
   operation: "increase" | "decrease",
   amount: number,
   wallet: WalletKey = "available_balance",
+  options?: { narration?: string; createdAt?: string },
 ): Promise<ActionResult> {
   const decision = await checkTarget(actorId, targetId);
   if (!decision.allowed) return { ok: false, error: decision.reason };
@@ -105,6 +106,16 @@ export async function adjustAccountBalance(
   const computed = computeNextBalance({ currentBalance, operation, amount });
   if (!computed.ok) return computed;
 
+  let timestampIso = new Date().toISOString();
+  if (options?.createdAt) {
+    const parsedDate = new Date(options.createdAt);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return { ok: false, error: "Enter a valid transaction date and time." };
+    }
+    timestampIso = parsedDate.toISOString();
+  }
+
+  const narration = options?.narration?.trim();
   const refDigits = String(1000 + Math.floor(Math.random() * 9000));
   const tx: ClientTransaction = {
     id: `tx-admin-${Date.now()}-${refDigits}`,
@@ -113,7 +124,8 @@ export async function adjustAccountBalance(
     channel: operation === "increase" ? "Admin Allocation" : "Admin Adjustment",
     reference: `VC-••${refDigits}`,
     status: "Completed",
-    createdAt: new Date().toISOString(),
+    ...(narration ? { narration } : {}),
+    createdAt: timestampIso,
   };
 
   const nextTransactions = [tx, ...parseStoredTransactions(existingMeta["transactions"])].slice(0, 50);
@@ -131,6 +143,62 @@ export async function adjustAccountBalance(
     return { ok: false, error: "The balance could not be updated. Please try again." };
   }
   return { ok: true, balance: computed.balance, balances: parseWalletBalances(nextMeta) };
+}
+
+/** Call only after requireAdmin has verified the caller. */
+export async function updateClientTransaction(
+  actorId: string,
+  targetId: string,
+  transactionId: string,
+  input: { createdAt: string; narration: string },
+): Promise<ActionResult> {
+  const decision = await checkTarget(actorId, targetId);
+  if (!decision.allowed) return { ok: false, error: decision.reason };
+
+  const parsedDate = new Date(input.createdAt);
+  if (Number.isNaN(parsedDate.getTime())) {
+    return { ok: false, error: "Enter a valid transaction date and time." };
+  }
+
+  const { data: userResult, error: fetchError } = await supabaseAdmin.auth.admin.getUserById(targetId);
+  if (fetchError || !userResult.user) {
+    return { ok: false, error: "Client account could not be found." };
+  }
+
+  const existingMeta = (userResult.user.user_metadata ?? {}) as Record<string, unknown>;
+  const existingTxs = parseStoredTransactions(existingMeta["transactions"]);
+  if (!existingTxs.some((item) => item.id === transactionId)) {
+    return { ok: false, error: "Transaction could not be found." };
+  }
+
+  const cleanNarration = input.narration.trim();
+  const updatedTxs = existingTxs.map((item) => {
+    if (item.id !== transactionId) return item;
+    const nextItem: ClientTransaction = {
+      ...item,
+      createdAt: parsedDate.toISOString(),
+    };
+    if (cleanNarration) {
+      nextItem.narration = cleanNarration;
+    } else {
+      delete nextItem.narration;
+    }
+    return nextItem;
+  });
+
+  const nextMeta: Record<string, unknown> = {
+    ...existingMeta,
+    transactions: updatedTxs,
+  };
+
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(targetId, {
+    user_metadata: nextMeta,
+  });
+  if (updateError) {
+    console.error("updateClientTransaction", updateError.message);
+    return { ok: false, error: "The transaction could not be updated. Please try again." };
+  }
+  return { ok: true, balances: parseWalletBalances(nextMeta) };
 }
 
 /** Call only after requireAdmin has verified the caller. */

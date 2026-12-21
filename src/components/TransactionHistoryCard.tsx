@@ -138,6 +138,7 @@ export function TransactionHistoryCard({
                       </span>
                     </div>
                     <div className="truncate text-xs text-muted-foreground">
+                      {tx.narration ? `${tx.narration} · ` : ""}
                       {tx.channel}
                       {tx.destination ? ` · ${tx.destination}` : ""} ·{" "}
                       {dateFormat.format(new Date(tx.createdAt))}

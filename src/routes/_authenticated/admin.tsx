@@ -2,11 +2,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { Ban, Check, Clock, Eye, Minus, MoreHorizontal, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX, Wallet } from "lucide-react";
+import { Ban, Check, Clock, Eye, Minus, MoreHorizontal, Pencil, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { CLIENTS_PAGE_SIZE, computeNextBalance, createClientSchema, MIN_PASSWORD_LENGTH, type WalletKey } from "@/lib/account-rules";
-import { adjustClientBalance, approveClient, completeTransaction, createClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
+import { CLIENTS_PAGE_SIZE, computeNextBalance, createClientSchema, MIN_PASSWORD_LENGTH, type ClientTransaction, type WalletKey } from "@/lib/account-rules";
+import { adjustClientBalance, approveClient, completeTransaction, createClient, listClients, removeClient, setClientStatus, updateTransaction, type ClientProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { PasswordInput } from "@/components/PasswordInput";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -59,6 +59,13 @@ const WALLET_OPTIONS: { key: WalletKey; label: string }[] = [
   { key: "total_withdraw_balance", label: "Total Withdraw Balance" },
   { key: "interest_wallet", label: "Interest Wallet" },
 ];
+
+function toDatetimeLocalValue(iso?: string): string {
+  const date = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function walletValueFor(client: ClientProfile | null, key: WalletKey): number {
   if (!client) return 0;
@@ -116,6 +123,11 @@ function AdminPage() {
   const [balanceOp, setBalanceOp] = useState<"increase" | "decrease">("increase");
   const [balanceWallet, setBalanceWallet] = useState<WalletKey>("available_balance");
   const [balanceAmount, setBalanceAmount] = useState("1000");
+  const [balanceNarration, setBalanceNarration] = useState("");
+  const [balanceDateTime, setBalanceDateTime] = useState("");
+  const [editingTx, setEditingTx] = useState<{ client: ClientProfile; tx: ClientTransaction } | null>(null);
+  const [editTxDateTime, setEditTxDateTime] = useState("");
+  const [editTxNarration, setEditTxNarration] = useState("");
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -128,6 +140,7 @@ function AdminPage() {
   const approve = useServerFn(approveClient);
   const adjustBalance = useServerFn(adjustClientBalance);
   const finishTx = useServerFn(completeTransaction);
+  const editTx = useServerFn(updateTransaction);
   const changeStatus = useServerFn(setClientStatus);
   const remove = useServerFn(removeClient);
 
@@ -166,9 +179,23 @@ function AdminPage() {
   });
 
   const balanceMutation = useMutation({
-    mutationFn: async (input: { client: ClientProfile; operation: "increase" | "decrease"; amount: number; wallet: WalletKey }) => {
+    mutationFn: async (input: {
+      client: ClientProfile;
+      operation: "increase" | "decrease";
+      amount: number;
+      wallet: WalletKey;
+      narration?: string;
+      createdAt?: string;
+    }) => {
       const result = await adjustBalance({
-        data: { userId: input.client.id, operation: input.operation, amount: input.amount, wallet: input.wallet },
+        data: {
+          userId: input.client.id,
+          operation: input.operation,
+          amount: input.amount,
+          wallet: input.wallet,
+          ...(input.narration ? { narration: input.narration } : {}),
+          ...(input.createdAt ? { createdAt: new Date(input.createdAt).toISOString() } : {}),
+        },
       });
       if (!result.ok) throw new Error(result.error);
       return { ...input, balance: result.balance ?? 0 };
@@ -182,6 +209,29 @@ function AdminPage() {
       setAdjusting(null);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update balance."),
+  });
+
+  const editTxMutation = useMutation({
+    mutationFn: async (input: { client: ClientProfile; transactionId: string; createdAt: string; narration: string }) => {
+      const result = await editTx({
+        data: {
+          userId: input.client.id,
+          transactionId: input.transactionId,
+          createdAt: new Date(input.createdAt).toISOString(),
+          narration: input.narration,
+        },
+      });
+      if (!result.ok) throw new Error(result.error);
+      return result;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
+      await queryClient.invalidateQueries({ queryKey: ["account"] });
+      setEditingTx(null);
+      setViewing(null);
+      toast.success("Transaction date, time, and narration updated");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update transaction."),
   });
 
   const completeTxMutation = useMutation({
@@ -239,6 +289,14 @@ function AdminPage() {
     setBalanceOp(operation);
     setBalanceWallet("available_balance");
     setBalanceAmount("1000");
+    setBalanceNarration("");
+    setBalanceDateTime(toDatetimeLocalValue());
+  }
+
+  function openEditTxDialog(client: ClientProfile, tx: ClientTransaction) {
+    setEditingTx({ client, tx });
+    setEditTxDateTime(toDatetimeLocalValue(tx.createdAt));
+    setEditTxNarration(tx.narration ?? "");
   }
 
   function handleSearch(event: FormEvent) {
@@ -550,20 +608,34 @@ function AdminPage() {
                       <div key={tx.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-deep/60 px-3 py-2 text-xs">
                         <div className="min-w-0">
                           <div className="font-medium capitalize text-foreground">{tx.type} · {usdFormat.format(tx.amount)}</div>
-                          <div className="truncate text-muted-foreground">{tx.channel} · {tx.reference} · {tx.status}</div>
+                          <div className="truncate text-muted-foreground">
+                            {tx.narration ? `${tx.narration} · ` : ""}{tx.channel} · {tx.reference} · {tx.status}
+                          </div>
                         </div>
-                        {tx.status !== "Completed" && (
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={completeTxMutation.isPending}
-                            onClick={() => completeTxMutation.mutate({ client: viewing, transactionId: tx.id })}
-                            className="h-7 shrink-0 border-primary/40 bg-primary/10 px-2.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"
+                            onClick={() => openEditTxDialog(viewing, tx)}
+                            className="h-7 border-white/15 bg-white/[0.04] px-2 text-xs hover:bg-white/[0.1]"
+                            aria-label={`Edit transaction ${tx.reference}`}
                           >
-                            <Check size={12} aria-hidden="true" /> Complete
+                            <Pencil size={11} aria-hidden="true" /> Edit
                           </Button>
-                        )}
+                          {tx.status !== "Completed" && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={completeTxMutation.isPending}
+                              onClick={() => completeTxMutation.mutate({ client: viewing, transactionId: tx.id })}
+                              className="h-7 border-primary/40 bg-primary/10 px-2.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"
+                            >
+                              <Check size={12} aria-hidden="true" /> Complete
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -596,7 +668,14 @@ function AdminPage() {
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!preview.ok) return;
-                  balanceMutation.mutate({ client: adjusting, operation: balanceOp, amount: parsedAmount, wallet: balanceWallet });
+                  balanceMutation.mutate({
+                    client: adjusting,
+                    operation: balanceOp,
+                    amount: parsedAmount,
+                    wallet: balanceWallet,
+                    narration: balanceNarration.trim() || undefined,
+                    createdAt: balanceDateTime || undefined,
+                  });
                 }}
               >
                 <div className="grid gap-1.5">
@@ -654,6 +733,28 @@ function AdminPage() {
                   </div>
                 </div>
 
+                <div className="grid gap-1.5">
+                  <label htmlFor="balance-narration" className="text-sm font-medium">Narration (optional)</label>
+                  <Input
+                    id="balance-narration"
+                    placeholder="e.g. Q4 Institutional Allocation"
+                    value={balanceNarration}
+                    onChange={(event) => setBalanceNarration(event.target.value)}
+                    className="border-white/10 bg-deep/70"
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <label htmlFor="balance-datetime" className="text-sm font-medium">Transaction date &amp; time</label>
+                  <Input
+                    id="balance-datetime"
+                    type="datetime-local"
+                    value={balanceDateTime}
+                    onChange={(event) => setBalanceDateTime(event.target.value)}
+                    className="border-white/10 bg-deep/70 tabular-nums"
+                  />
+                </div>
+
                 <div className="rounded-lg border border-white/10 bg-deep/60 px-3.5 py-2.5 text-sm">
                   {preview.ok ? (
                     <div className="flex items-center justify-between gap-2">
@@ -676,6 +777,61 @@ function AdminPage() {
               </form>
             );
           })()}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editingTx !== null} onOpenChange={(open) => { if (!open && !editTxMutation.isPending) setEditingTx(null); }}>
+        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="!mt-0 !text-xl">Edit transaction details</DialogTitle>
+            <DialogDescription>
+              {editingTx ? `${editingTx.tx.reference} · ${usdFormat.format(editingTx.tx.amount)}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {editingTx && (
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                editTxMutation.mutate({
+                  client: editingTx.client,
+                  transactionId: editingTx.tx.id,
+                  createdAt: editTxDateTime,
+                  narration: editTxNarration,
+                });
+              }}
+            >
+              <div className="grid gap-1.5">
+                <Label htmlFor="edit-tx-datetime">Date &amp; time</Label>
+                <Input
+                  id="edit-tx-datetime"
+                  type="datetime-local"
+                  value={editTxDateTime}
+                  onChange={(event) => setEditTxDateTime(event.target.value)}
+                  className="border-white/10 bg-deep/70 tabular-nums"
+                  required
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="edit-tx-narration">Narration</Label>
+                <Input
+                  id="edit-tx-narration"
+                  placeholder="Enter transaction narration"
+                  value={editTxNarration}
+                  onChange={(event) => setEditTxNarration(event.target.value)}
+                  className="border-white/10 bg-deep/70"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="outline" className="bg-transparent" disabled={editTxMutation.isPending} onClick={() => setEditingTx(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={editTxMutation.isPending}>
+                  {editTxMutation.isPending ? "Saving…" : "Save changes"}
+                </Button>
+              </div>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 

@@ -22,6 +22,7 @@ import {
   isAdmin,
   requireAdmin,
   setAccountStatus,
+  updateClientTransaction,
 } from "./clients.server";
 
 const PROFILE_COLUMNS =
@@ -258,12 +259,37 @@ export const adjustClientBalance = createServerFn({ method: "POST" })
         operation: z.enum(["increase", "decrease"]),
         amount: z.number().finite().positive().max(100_000_000),
         wallet: z.enum(WALLET_KEYS).default("available_balance"),
+        narration: z.string().trim().max(160).optional(),
+        createdAt: z.string().trim().max(64).optional(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
-    return adjustAccountBalance(context.userId, data.userId, data.operation, data.amount, data.wallet);
+    return adjustAccountBalance(context.userId, data.userId, data.operation, data.amount, data.wallet, {
+      narration: data.narration,
+      createdAt: data.createdAt,
+    });
+  });
+
+export const updateTransaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        transactionId: z.string().min(1),
+        createdAt: z.string().trim().min(1).max(64),
+        narration: z.string().trim().max(160),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    return updateClientTransaction(context.userId, data.userId, data.transactionId, {
+      createdAt: data.createdAt,
+      narration: data.narration,
+    });
   });
 
 export const completeTransaction = createServerFn({ method: "POST" })

@@ -131,6 +131,7 @@ export interface ClientTransaction {
   reference: string;
   status: "Completed" | "Pending" | "Processing";
   destination?: string;
+  narration?: string;
   createdAt: string;
 }
 

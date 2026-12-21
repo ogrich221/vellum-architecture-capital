@@ -31,6 +31,7 @@ import {
   deleteAccount,
   getClientAuthMetaMap,
   setAccountStatus,
+  updateClientTransaction,
 } from "@/lib/clients.server";
 
 function mockRoleLookup(isTargetAdmin: boolean) {
@@ -202,6 +203,80 @@ describe("Admin-to-user server operations", () => {
 
     const wdComplete = await completeClientTransaction("admin-1", "client-1", "tx-wd-1");
     expect(wdComplete.ok).toBe(true);
+  });
+
+  it("allows admin to set and update date, time, and narration on credit/debit transactions", async () => {
+    mockRoleLookup(false);
+    mockGetUserById.mockResolvedValue({
+      data: {
+        user: {
+          id: "client-1",
+          user_metadata: {
+            available_balance: 1000,
+            transactions: [
+              {
+                id: "tx-existing-1",
+                type: "withdrawal",
+                amount: 400,
+                channel: "Wire Transfer",
+                reference: "VC-••3333",
+                status: "Completed",
+                createdAt: "2026-12-20T09:00:00.000Z",
+              },
+            ],
+          },
+        },
+      },
+      error: null,
+    });
+    mockUpdateUserById.mockResolvedValue({ error: null });
+
+    const customDate = "2026-12-18T14:30:00.000Z";
+    const creditRes = await adjustAccountBalance(
+      "admin-1",
+      "client-1",
+      "increase",
+      250,
+      "interest_wallet",
+      { narration: "Q4 Dividend Credit", createdAt: customDate },
+    );
+    expect(creditRes.ok).toBe(true);
+    expect(mockUpdateUserById).toHaveBeenCalledWith(
+      "client-1",
+      expect.objectContaining({
+        user_metadata: expect.objectContaining({
+          transactions: expect.arrayContaining([
+            expect.objectContaining({
+              type: "interest",
+              amount: 250,
+              narration: "Q4 Dividend Credit",
+              createdAt: customDate,
+            }),
+          ]),
+        }),
+      }),
+    );
+
+    const updatedIso = "2026-12-19T16:45:00.000Z";
+    const editRes = await updateClientTransaction("admin-1", "client-1", "tx-existing-1", {
+      createdAt: updatedIso,
+      narration: "Private Custody Wire Payout",
+    });
+    expect(editRes.ok).toBe(true);
+    expect(mockUpdateUserById).toHaveBeenLastCalledWith(
+      "client-1",
+      expect.objectContaining({
+        user_metadata: expect.objectContaining({
+          transactions: [
+            expect.objectContaining({
+              id: "tx-existing-1",
+              createdAt: updatedIso,
+              narration: "Private Custody Wire Payout",
+            }),
+          ],
+        }),
+      }),
+    );
   });
 
   it("suspends, reactivates, and deletes non-admin client accounts", async () => {
