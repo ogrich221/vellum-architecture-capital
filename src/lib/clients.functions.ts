@@ -1,7 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CLIENTS_PAGE_SIZE, cleanSearchTerm, createClientSchema, parseAvailableBalance, profileSchema } from "./account-rules";
+import {
+  CLIENTS_PAGE_SIZE,
+  cleanSearchTerm,
+  createClientSchema,
+  parseAvailableBalance,
+  parseWalletBalances,
+  profileSchema,
+  type ClientTransaction,
+  type WalletBalances,
+} from "./account-rules";
 import { adjustAccountBalance, approveAccount, createClientAccount, deleteAccount, getClientAuthMetaMap, isAdmin, requireAdmin, setAccountStatus } from "./clients.server";
 
 const PROFILE_COLUMNS =
@@ -23,19 +32,108 @@ export interface ClientProfile {
   updated_at: string;
 }
 
+function parseTransactions(raw: unknown): ClientTransaction[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is ClientTransaction =>
+      typeof item === "object" &&
+      item !== null &&
+      typeof (item as ClientTransaction).id === "string" &&
+      typeof (item as ClientTransaction).amount === "number",
+  );
+}
+
 export const getMyAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ profile: ClientProfile | null; isAdmin: boolean; availableBalance: number; avatarUrl: string }> => {
-    const [{ data, error }, admin, { data: authData }] = await Promise.all([
-      context.supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", context.userId).maybeSingle(),
-      isAdmin(context.supabase, context.userId),
-      context.supabase.auth.getUser(),
-    ]);
-    if (error) throw new Error("Your profile could not be loaded");
-    const availableBalance = parseAvailableBalance(authData.user?.user_metadata?.["available_balance"]);
-    const rawAvatar = authData.user?.user_metadata?.["avatar_url"];
-    const avatarUrl = typeof rawAvatar === "string" ? rawAvatar : "";
-    return { profile: data, isAdmin: admin, availableBalance, avatarUrl };
+  .handler(
+    async ({
+      context,
+    }): Promise<{
+      profile: ClientProfile | null;
+      isAdmin: boolean;
+      availableBalance: number;
+      balances: WalletBalances;
+      transactions: ClientTransaction[];
+      avatarUrl: string;
+    }> => {
+      const [{ data, error }, admin, { data: authData }] = await Promise.all([
+        context.supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", context.userId).maybeSingle(),
+        isAdmin(context.supabase, context.userId),
+        context.supabase.auth.getUser(),
+      ]);
+      if (error) throw new Error("Your profile could not be loaded");
+      const meta = authData.user?.user_metadata as Record<string, unknown> | undefined;
+      const balances = parseWalletBalances(meta);
+      const transactions = parseTransactions(meta?.["transactions"]);
+      const rawAvatar = meta?.["avatar_url"];
+      const avatarUrl = typeof rawAvatar === "string" ? rawAvatar : "";
+      return {
+        profile: data,
+        isAdmin: admin,
+        availableBalance: balances.availableFunds,
+        balances,
+        transactions,
+        avatarUrl,
+      };
+    },
+  );
+
+const transactionInput = z.object({
+  type: z.enum(["deposit", "withdrawal"]),
+  amount: z.number().finite().positive().max(100_000_000),
+  channel: z.string().trim().min(2).max(60),
+  destination: z.string().trim().max(160).optional(),
+});
+
+export const submitClientTransaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => transactionInput.parse(input))
+  .handler(async ({ data, context }): Promise<{ ok: true; transaction: ClientTransaction } | { ok: false; error: string }> => {
+    const { data: authData, error: userError } = await context.supabase.auth.getUser();
+    if (userError || !authData.user) {
+      return { ok: false, error: "Session expired. Please sign in again." };
+    }
+    const meta = (authData.user.user_metadata ?? {}) as Record<string, unknown>;
+    const currentAvailable = parseAvailableBalance(meta["available_balance"]);
+    const currentWithdraw = parseAvailableBalance(meta["total_withdraw_balance"]);
+    const currentDeposit = parseAvailableBalance(meta["total_deposit_balance"]);
+
+    if (data.type === "withdrawal" && data.amount > currentAvailable) {
+      return { ok: false, error: "Withdrawal amount exceeds your available funds balance." };
+    }
+
+    const refDigits = String(1000 + Math.floor(Math.random() * 9000));
+    const tx: ClientTransaction = {
+      id: `tx-${Date.now()}-${refDigits}`,
+      type: data.type,
+      amount: Math.round(data.amount * 100) / 100,
+      channel: data.channel,
+      reference: `VC-••${refDigits}`,
+      status: data.type === "withdrawal" ? "Processing" : "Pending",
+      ...(data.destination ? { destination: data.destination } : {}),
+      createdAt: new Date().toISOString(),
+    };
+
+    const existing = parseTransactions(meta["transactions"]);
+    const nextTransactions = [tx, ...existing].slice(0, 50);
+
+    const nextMeta: Record<string, unknown> = {
+      ...meta,
+      transactions: nextTransactions,
+    };
+
+    if (data.type === "withdrawal") {
+      nextMeta["available_balance"] = Math.round((currentAvailable - tx.amount) * 100) / 100;
+      nextMeta["total_withdraw_balance"] = Math.round((currentWithdraw + tx.amount) * 100) / 100;
+    } else {
+      nextMeta["total_deposit_balance"] = Math.round((currentDeposit + tx.amount) * 100) / 100;
+    }
+
+    const { error: updateError } = await context.supabase.auth.updateUser({ data: nextMeta });
+    if (updateError) {
+      return { ok: false, error: "Could not record transaction. Please try again." };
+    }
+    return { ok: true, transaction: tx };
   });
 
 export const updateMyProfile = createServerFn({ method: "POST" })

@@ -16,12 +16,16 @@ const contact = "contactsupport@charteredplatinumcargo.click";
 type Mode = "signin" | "register" | "forgot";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { mode?: "register" | "forgot"; pending?: string } => {
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { mode?: "register" | "forgot"; pending?: string; ref?: string } => {
     const mode = search["mode"];
     const pending = search["pending"];
+    const ref = search["ref"];
     return {
       ...(mode === "register" || mode === "forgot" ? { mode } : {}),
       ...(pending === "1" ? { pending: "1" } : {}),
+      ...(typeof ref === "string" && ref.trim() ? { ref: ref.trim().slice(0, 32) } : {}),
     };
   },
   head: () => ({
@@ -112,7 +116,11 @@ function AuthPage() {
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth`,
-            data: { full_name: fullName.trim(), approval_status: "pending" },
+            data: {
+              full_name: fullName.trim(),
+              approval_status: "pending",
+              ...(search.ref ? { referred_by: search.ref } : {}),
+            },
           },
         });
         if (failure) {
@@ -189,6 +197,11 @@ function AuthPage() {
               <div className="grid gap-2">
                 <h1 className="text-2xl">{heading}</h1>
                 <p className="text-sm text-muted-foreground">{intro}</p>
+                {mode === "register" && search.ref && (
+                  <p className="inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 py-1 font-mono text-xs text-primary">
+                    Partner referral: {search.ref}
+                  </p>
+                )}
               </div>
 
               {mode !== "forgot" && (

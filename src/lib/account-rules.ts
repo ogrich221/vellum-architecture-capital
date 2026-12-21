@@ -89,3 +89,47 @@ export function computeNextBalance(input: {
   }
   return { ok: true, balance: next };
 }
+
+export interface WalletBalances {
+  totalDeposit: number;
+  totalMining: number;
+  totalWithdraw: number;
+  availableFunds: number;
+  interestWallet: number;
+  totalBalance: number;
+}
+
+export function parseWalletBalances(metadata: Record<string, unknown> | undefined): WalletBalances {
+  const totalDeposit = parseAvailableBalance(metadata?.["total_deposit_balance"]);
+  const totalMining = parseAvailableBalance(metadata?.["total_mining_balance"]);
+  const totalWithdraw = parseAvailableBalance(metadata?.["total_withdraw_balance"]);
+  const availableFunds = parseAvailableBalance(metadata?.["available_balance"]);
+  const interestWallet = parseAvailableBalance(metadata?.["interest_wallet"]);
+  const totalBalance =
+    Math.round((availableFunds + totalMining + interestWallet) * 100) / 100;
+
+  return {
+    totalDeposit,
+    totalMining,
+    totalWithdraw,
+    availableFunds,
+    interestWallet,
+    totalBalance,
+  };
+}
+
+export function referralCodeFromUserId(userId: string): string {
+  const cleaned = userId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  return `VC-${cleaned.slice(0, 8) || "PARTNER"}`;
+}
+
+export interface ClientTransaction {
+  id: string;
+  type: "deposit" | "withdrawal" | "mining" | "interest";
+  amount: number;
+  channel: string;
+  reference: string;
+  status: "Completed" | "Pending" | "Processing";
+  destination?: string;
+  createdAt: string;
+}

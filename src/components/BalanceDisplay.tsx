@@ -8,14 +8,24 @@ const usdFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-export function BalanceDisplay({ amount }: { amount: number }) {
+export function BalanceDisplay({
+  amount,
+  size = "lg",
+}: {
+  amount: number;
+  size?: "sm" | "lg";
+}) {
   const [visible, setVisible] = useState(false);
   const formatted = usdFormat.format(amount);
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-2.5">
       <div
-        className="font-display text-3xl font-medium tracking-tight tabular-nums text-foreground sm:text-4xl"
+        className={
+          size === "sm"
+            ? "font-display text-2xl font-medium tracking-tight tabular-nums text-foreground"
+            : "font-display text-3xl font-medium tracking-tight tabular-nums text-foreground sm:text-4xl"
+        }
         aria-live="polite"
       >
         {visible ? formatted : "$••••••"}
@@ -25,9 +35,17 @@ export function BalanceDisplay({ amount }: { amount: number }) {
         onClick={() => setVisible((prev) => !prev)}
         aria-label={visible ? "Hide balance" : "Show balance"}
         aria-pressed={visible}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-white/[0.1] hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+        className={
+          size === "sm"
+            ? "inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-white/[0.1] hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+            : "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-white/[0.1] hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+        }
       >
-        {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+        {visible ? (
+          <EyeOff size={size === "sm" ? 14 : 16} aria-hidden="true" />
+        ) : (
+          <Eye size={size === "sm" ? 14 : 16} aria-hidden="true" />
+        )}
       </button>
     </div>
   );

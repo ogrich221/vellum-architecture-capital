@@ -3,14 +3,20 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  ArrowDownLeft,
   ArrowUpRight,
+  Banknote,
   Camera,
   Check,
+  Copy,
+  Cpu,
+  Landmark,
   Lock,
   Mail,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UserRound,
   Wallet,
@@ -24,12 +30,21 @@ import {
   profileSchema,
   type ProfileInput,
 } from "@/lib/account-rules";
-import { updateMyProfile } from "@/lib/clients.functions";
+import { submitClientTransaction, updateMyProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { BalanceDisplay } from "@/components/BalanceDisplay";
 import { MarketUpdateCard } from "@/components/MarketUpdateCard";
 import { PasswordInput } from "@/components/PasswordInput";
+import { ReferAndEarnCard } from "@/components/ReferAndEarnCard";
+import { TransactionHistoryCard } from "@/components/TransactionHistoryCard";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -44,6 +59,21 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const contact = "contactsupport@charteredplatinumcargo.click";
+
+const WITHDRAW_CHANNELS = [
+  "Wire Transfer",
+  "SEPA Instant",
+  "SWIFT Settlement",
+  "Private Custody",
+  "USDC (ERC-20)",
+] as const;
+
+const DEPOSIT_CHANNELS = [
+  { label: "Institutional Bank Wire", detail: "CH93 0076 2011 6238 5295 7 · Vellum Custody AG" },
+  { label: "SEPA / IBAN Transfer", detail: "DE89 3704 0044 0532 0130 00 · BIC COBADEFFXXX" },
+  { label: "USDC (ERC-20)", detail: "0x71C9...9A4E · Institutional Treasury Vault" },
+  { label: "BTC Custody", detail: "bc1qxy2k...wlh · SegWit Cold Custody" },
+] as const;
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -152,6 +182,18 @@ function AccountPage() {
   const [avatarUrl, setAvatarUrl] = useState<string>(data.avatarUrl ?? "");
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [depositOpen, setDepositOpen] = useState(false);
+
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawChannel, setWithdrawChannel] = useState<string>(WITHDRAW_CHANNELS[0]);
+  const [withdrawDestination, setWithdrawDestination] = useState("");
+  const [withdrawError, setWithdrawError] = useState("");
+
+  const [depositAmount, setDepositAmount] = useState("");
+  const [depositChannel, setDepositChannel] = useState<string>(DEPOSIT_CHANNELS[0].label);
+  const [depositError, setDepositError] = useState("");
+
   const [form, setForm] = useState<ProfileInput>({
     full_name: profile?.full_name ?? "",
     phone: profile?.phone ?? "",
@@ -162,6 +204,8 @@ function AccountPage() {
   });
   const [errors, setErrors] = useState<Partial<Record<keyof ProfileInput, string>>>({});
   const save = useServerFn(updateMyProfile);
+  const recordTx = useServerFn(submitClientTransaction);
+
   const mutation = useMutation({
     mutationFn: (input: ProfileInput) => save({ data: input }),
     onSuccess: async () => {
@@ -170,6 +214,39 @@ function AccountPage() {
       toast.success("Personal details saved");
     },
     onError: () => toast.error("Your profile could not be saved. Please try again."),
+  });
+
+  const txMutation = useMutation({
+    mutationFn: async (input: {
+      type: "deposit" | "withdrawal";
+      amount: number;
+      channel: string;
+      destination?: string;
+    }) => {
+      const result = await recordTx({ data: input });
+      if (!result.ok) throw new Error(result.error);
+      return result.transaction;
+    },
+    onSuccess: async (tx) => {
+      await queryClient.invalidateQueries({ queryKey: ["account"] });
+      if (tx.type === "withdrawal") {
+        toast.success(`Withdrawal request ${tx.reference} submitted for processing`);
+        setWithdrawOpen(false);
+        setWithdrawAmount("");
+        setWithdrawDestination("");
+        setWithdrawError("");
+      } else {
+        toast.success(`Deposit notice ${tx.reference} logged for settlement`);
+        setDepositOpen(false);
+        setDepositAmount("");
+        setDepositError("");
+      }
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : "Could not process request.";
+      if (withdrawOpen) setWithdrawError(msg);
+      if (depositOpen) setDepositError(msg);
+    },
   });
 
   async function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
@@ -230,16 +307,87 @@ function AccountPage() {
     mutation.mutate(parsed.data);
   }
 
+  function handleWithdrawSubmit(event: FormEvent) {
+    event.preventDefault();
+    setWithdrawError("");
+    const amount = Number(withdrawAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setWithdrawError("Enter a valid withdrawal amount greater than $0.00.");
+      return;
+    }
+    if (amount > data.balances.availableFunds) {
+      setWithdrawError("Amount exceeds your Available Funds Balance.");
+      return;
+    }
+    if (withdrawDestination.trim().length < 4) {
+      setWithdrawError("Enter your destination account or wallet reference.");
+      return;
+    }
+    txMutation.mutate({
+      type: "withdrawal",
+      amount,
+      channel: withdrawChannel,
+      destination: withdrawDestination.trim(),
+    });
+  }
+
+  function handleDepositSubmit(event: FormEvent) {
+    event.preventDefault();
+    setDepositError("");
+    const amount = Number(depositAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setDepositError("Enter a valid deposit amount greater than $0.00.");
+      return;
+    }
+    txMutation.mutate({
+      type: "deposit",
+      amount,
+      channel: depositChannel,
+    });
+  }
+
   const email = profile?.email || user.email;
   const suspended = profile?.status === "suspended";
   const completed =
     fields.filter((field) => form[field.key].trim()).length + (form.investment_focus ? 1 : 0);
   const completion = Math.round((completed / (fields.length + 1)) * 100);
+  const balances = data.balances;
+  const activeDepositChannel =
+    DEPOSIT_CHANNELS.find((item) => item.label === depositChannel) ?? DEPOSIT_CHANNELS[0];
+
+  const walletCards = [
+    { label: "Total Deposit Balance", amount: balances.totalDeposit, icon: ArrowDownLeft },
+    { label: "Total Mining Balance", amount: balances.totalMining, icon: Cpu },
+    { label: "Total Withdraw Balance", amount: balances.totalWithdraw, icon: ArrowUpRight },
+    { label: "Available Funds Balance", amount: balances.availableFunds, icon: Wallet },
+    { label: "Interest Wallet", amount: balances.interestWallet, icon: Sparkles },
+  ] as const;
 
   return (
     <div className="min-h-screen bg-[radial-gradient(900px_420px_at_85%_-10%,oklch(0.78_0.15_158/0.11),transparent_70%),radial-gradient(700px_380px_at_8%_20%,oklch(0.6_0.118_184.7/0.08),transparent_65%)]">
       <AppHeader isAdmin={data.isAdmin} />
-      <main className="mx-auto grid max-w-6xl gap-6 px-5 py-8 sm:px-8 sm:py-10">
+      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-8 sm:py-10">
+        {/* Quick section navigation for mobile & desktop */}
+        <nav
+          aria-label="Portfolio sections"
+          className="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-medium"
+        >
+          {[
+            ["#balances", "Balances"],
+            ["#market-update-title", "Market Update"],
+            ["#refer-and-earn", "Refer & Earn"],
+            ["#transactions", "Transactions History"],
+          ].map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              className="shrink-0 rounded-full border border-white/10 bg-card/60 px-3.5 py-1.5 text-muted-foreground backdrop-blur-md transition-colors hover:border-primary/40 hover:text-foreground"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+
         {suspended && (
           <p
             role="alert"
@@ -249,8 +397,11 @@ function AccountPage() {
           </p>
         )}
 
-        {/* Executive Account Header + Masked Balance */}
-        <section className="grid gap-6 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
+        {/* Executive Account Header + Actions + 6 Balances */}
+        <section
+          id="balances"
+          className="grid gap-6 rounded-2xl border border-white/10 bg-card/60 p-5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:p-6"
+        >
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
             <div className="flex items-center gap-4">
               <div className="relative">
@@ -258,12 +409,12 @@ function AccountPage() {
                   <img
                     src={avatarUrl}
                     alt={form.full_name || "Client profile picture"}
-                    className="size-18 rounded-full border border-white/15 object-cover shadow-md"
+                    className="size-16 rounded-full border border-white/15 object-cover shadow-md sm:size-18"
                   />
                 ) : (
                   <span
                     aria-hidden="true"
-                    className="flex size-18 items-center justify-center rounded-full border border-primary/30 bg-primary/15 font-display text-xl font-semibold text-primary"
+                    className="flex size-16 items-center justify-center rounded-full border border-primary/30 bg-primary/15 font-display text-xl font-semibold text-primary sm:size-18"
                   >
                     {initialsOf(form.full_name, email)}
                   </span>
@@ -487,24 +638,73 @@ function AccountPage() {
             </div>
           </div>
 
-          {/* Available Balance */}
-          <div className="grid gap-3 rounded-xl border border-primary/25 bg-deep/70 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">
-                <Wallet size={14} className="text-primary" aria-hidden="true" />
-                Available balance
-              </span>
-              <span className="font-mono text-[11px] text-muted-foreground">USD</span>
+          {/* Total Balance Hero + Bold Outspoken Withdraw & Deposit Actions */}
+          <div className="grid items-center gap-5 rounded-2xl border border-primary/35 bg-[radial-gradient(500px_180px_at_0%_0%,oklch(0.78_0.15_158/0.14),transparent_70%)] bg-deep/75 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-6">
+            <div className="grid gap-2">
+              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-primary">
+                <Landmark size={14} aria-hidden="true" />
+                Total Balance (USD)
+              </div>
+              <BalanceDisplay amount={balances.totalBalance} size="lg" />
+              <p className="text-xs text-muted-foreground">
+                Consolidated portfolio valuation · Click any eye icon to reveal or mask
+              </p>
             </div>
-            <BalanceDisplay amount={data.availableBalance ?? 0} />
-            <p className="text-xs text-muted-foreground">
-              Protected balance · Click the eye icon to reveal or mask
-            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => {
+                  setWithdrawError("");
+                  setWithdrawOpen(true);
+                }}
+                className="h-12 gap-2 rounded-full bg-primary px-6 text-sm font-bold tracking-wide uppercase text-primary-foreground shadow-[0_12px_32px_-8px_oklch(0.78_0.15_158/0.55)] transition-transform hover:-translate-y-0.5 hover:bg-primary/90"
+              >
+                <Banknote size={18} aria-hidden="true" />
+                Withdraw Funds
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={() => {
+                  setDepositError("");
+                  setDepositOpen(true);
+                }}
+                className="h-12 gap-2 rounded-full border-white/25 bg-white/[0.06] px-6 text-sm font-semibold text-foreground backdrop-blur-sm transition-transform hover:-translate-y-0.5 hover:border-primary/50 hover:bg-white/[0.12]"
+              >
+                <ArrowDownLeft size={18} className="text-primary" aria-hidden="true" />
+                Deposit Funds
+              </Button>
+            </div>
+          </div>
+
+          {/* 5 Individual Wallet Balances */}
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+            {walletCards.map((card) => (
+              <div
+                key={card.label}
+                className="grid gap-2.5 rounded-xl border border-white/10 bg-deep/65 p-4 transition-colors hover:border-primary/35"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="truncate font-medium">{card.label}</span>
+                  <card.icon size={14} className="shrink-0 text-primary" aria-hidden="true" />
+                </div>
+                <BalanceDisplay amount={card.amount} size="sm" />
+              </div>
+            ))}
           </div>
         </section>
 
-        {/* Current Market Update right beneath user balance */}
+        {/* Current Market Update right beneath the user balances */}
         <MarketUpdateCard />
+
+        {/* Refer & Earn */}
+        <ReferAndEarnCard userId={user.id} />
+
+        {/* Transactions History */}
+        <TransactionHistoryCard transactions={data.transactions} />
 
         {/* Advisory Contact */}
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
@@ -527,6 +727,177 @@ function AccountPage() {
           </Button>
         </section>
       </main>
+
+      {/* Withdraw Funds Dialog */}
+      <Dialog
+        open={withdrawOpen}
+        onOpenChange={(open) => {
+          if (!open && !txMutation.isPending) setWithdrawOpen(false);
+        }}
+      >
+        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/90 backdrop-blur-2xl sm:max-w-md">
+          <DialogHeader>
+            <div className="eyebrow">Direct Settlement</div>
+            <DialogTitle className="!mt-1 !text-xl">Withdraw Funds</DialogTitle>
+            <DialogDescription>
+              Disburse directly from your Available Funds Balance to a verified settlement rail.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-4" onSubmit={handleWithdrawSubmit} noValidate>
+            {withdrawError && (
+              <p
+                role="alert"
+                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {withdrawError}
+              </p>
+            )}
+            <div className="grid gap-1.5">
+              <Label htmlFor="withdraw-channel">Settlement rail</Label>
+              <Select value={withdrawChannel} onValueChange={setWithdrawChannel}>
+                <SelectTrigger id="withdraw-channel" className="border-white/10 bg-deep/70">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WITHDRAW_CHANNELS.map((rail) => (
+                    <SelectItem key={rail} value={rail}>
+                      {rail}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="withdraw-amount">Amount (USD)</Label>
+              <Input
+                id="withdraw-amount"
+                type="number"
+                min="1"
+                step="0.01"
+                placeholder="0.00"
+                className="border-white/10 bg-deep/70 tabular-nums"
+                value={withdrawAmount}
+                onChange={(event) => setWithdrawAmount(event.target.value)}
+                required
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="withdraw-destination">Destination IBAN / Account / Wallet</Label>
+              <Input
+                id="withdraw-destination"
+                placeholder="e.g. CH93 0076 ... or 0x..."
+                className="border-white/10 bg-deep/70"
+                value={withdrawDestination}
+                onChange={(event) => setWithdrawDestination(event.target.value)}
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="bg-transparent"
+                disabled={txMutation.isPending}
+                onClick={() => setWithdrawOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={txMutation.isPending}>
+                {txMutation.isPending ? "Submitting…" : "Confirm Withdrawal"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Deposit Funds Dialog */}
+      <Dialog
+        open={depositOpen}
+        onOpenChange={(open) => {
+          if (!open && !txMutation.isPending) setDepositOpen(false);
+        }}
+      >
+        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/90 backdrop-blur-2xl sm:max-w-md">
+          <DialogHeader>
+            <div className="eyebrow">Capital Allocation</div>
+            <DialogTitle className="!mt-1 !text-xl">Deposit Funds</DialogTitle>
+            <DialogDescription>
+              Select a custody rail below, transfer your capital, and log your deposit notice.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="grid gap-4" onSubmit={handleDepositSubmit} noValidate>
+            {depositError && (
+              <p
+                role="alert"
+                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {depositError}
+              </p>
+            )}
+            <div className="grid gap-1.5">
+              <Label htmlFor="deposit-channel">Funding rail</Label>
+              <Select value={depositChannel} onValueChange={setDepositChannel}>
+                <SelectTrigger id="deposit-channel" className="border-white/10 bg-deep/70">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DEPOSIT_CHANNELS.map((rail) => (
+                    <SelectItem key={rail.label} value={rail.label}>
+                      {rail.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5 rounded-xl border border-primary/25 bg-deep/75 p-3.5">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>Settlement instructions</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(activeDepositChannel.detail);
+                    toast.success("Custody details copied");
+                  }}
+                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                >
+                  <Copy size={12} aria-hidden="true" /> Copy
+                </button>
+              </div>
+              <div className="font-mono text-xs text-foreground break-all">
+                {activeDepositChannel.detail}
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="deposit-amount">Deposit amount (USD)</Label>
+              <Input
+                id="deposit-amount"
+                type="number"
+                min="1"
+                step="0.01"
+                placeholder="10000.00"
+                className="border-white/10 bg-deep/70 tabular-nums"
+                value={depositAmount}
+                onChange={(event) => setDepositAmount(event.target.value)}
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="bg-transparent"
+                disabled={txMutation.isPending}
+                onClick={() => setDepositOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={txMutation.isPending}>
+                {txMutation.isPending ? "Recording…" : "Submit Deposit Notice"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
