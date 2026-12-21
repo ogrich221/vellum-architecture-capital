@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, Check, Radio, ShieldCheck } from "lucide-react";
 import { type Language } from "@/lib/translations";
-import { WITHDRAWAL_ALERTS, TESTIMONIAL_UPDATE_INTERVAL_MS } from "@/lib/testimonials";
+import {
+  createInitialRandomAlerts,
+  createRandomWithdrawalAlert,
+  TESTIMONIAL_UPDATE_INTERVAL_MS,
+  WITHDRAWAL_ALERTS,
+  type WithdrawalAlert,
+} from "@/lib/testimonials";
 
 const VISIBLE_ALERTS = 3;
 
@@ -37,23 +43,19 @@ function formatUsdAmount(amount: number): string {
   }).format(amount);
 }
 
-function formatReferenceCode(id: string): string {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) % 10000;
-  }
-  return `VC-••${String(hash).padStart(4, "0")}`;
-}
-
 export function LiveTestimonials({ language }: { language: Language }) {
   const [mounted, setMounted] = useState(false);
-  const [cycleIndex, setCycleIndex] = useState(0);
+  const [cycleCount, setCycleCount] = useState(0);
+  const [alerts, setAlerts] = useState<WithdrawalAlert[]>(() =>
+    WITHDRAWAL_ALERTS.slice(0, VISIBLE_ALERTS),
+  );
   const [now, setNow] = useState(0);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(0);
 
   useEffect(() => {
     const initialNow = Date.now();
     setMounted(true);
+    setAlerts(createInitialRandomAlerts(VISIBLE_ALERTS));
     setNow(initialNow);
     setLastUpdatedAt(initialNow);
 
@@ -63,7 +65,11 @@ export function LiveTestimonials({ language }: { language: Language }) {
 
     const rotationTimer = window.setInterval(() => {
       const tickTime = Date.now();
-      setCycleIndex(prev => (prev + 1) % WITHDRAWAL_ALERTS.length);
+      setAlerts((prev) => [
+        createRandomWithdrawalAlert(prev, tickTime),
+        ...prev.slice(0, VISIBLE_ALERTS - 1),
+      ]);
+      setCycleCount((prev) => prev + 1);
       setLastUpdatedAt(tickTime);
       setNow(tickTime);
     }, TESTIMONIAL_UPDATE_INTERVAL_MS);
@@ -74,13 +80,10 @@ export function LiveTestimonials({ language }: { language: Language }) {
     };
   }, []);
 
-  const visibleEntries = Array.from({ length: VISIBLE_ALERTS }, (_, offset) => {
-    const itemIndex = (cycleIndex + offset) % WITHDRAWAL_ALERTS.length;
-    const item = WITHDRAWAL_ALERTS[itemIndex];
-    if (!item) return null;
+  const visibleEntries = alerts.slice(0, VISIBLE_ALERTS).map((item, offset) => {
     const entryTimestamp = mounted ? lastUpdatedAt - offset * TESTIMONIAL_UPDATE_INTERVAL_MS : 0;
     return { item, entryTimestamp, isLatest: offset === 0 };
-  }).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  });
 
   const latestEntry = visibleEntries[0]?.item;
 
@@ -120,7 +123,7 @@ export function LiveTestimonials({ language }: { language: Language }) {
       </div>
 
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {mounted && cycleIndex > 0 && latestEntry
+        {mounted && cycleCount > 0 && latestEntry
           ? `Successful withdrawal alert: ${latestEntry.name} in ${latestEntry.location}, ${formatUsdAmount(latestEntry.amount)}`
           : ""}
       </span>
@@ -165,7 +168,7 @@ export function LiveTestimonials({ language }: { language: Language }) {
                 </div>
                 <div className="withdrawal-detail-row">
                   <dt>Reference</dt>
-                  <dd className="tabular-nums">{formatReferenceCode(item.id)}</dd>
+                  <dd className="tabular-nums">{item.reference}</dd>
                 </div>
               </dl>
             </div>

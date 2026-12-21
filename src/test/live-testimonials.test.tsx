@@ -1,7 +1,13 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveTestimonials } from "@/components/LiveTestimonials";
-import { WITHDRAWAL_ALERTS, TESTIMONIAL_UPDATE_INTERVAL_MS } from "@/lib/testimonials";
+import {
+  createInitialRandomAlerts,
+  createRandomWithdrawalAlert,
+  MAX_WITHDRAWAL_AMOUNT,
+  MIN_WITHDRAWAL_AMOUNT,
+  TESTIMONIAL_UPDATE_INTERVAL_MS,
+} from "@/lib/testimonials";
 
 describe("LiveTestimonials", () => {
   beforeEach(() => {
@@ -13,42 +19,61 @@ describe("LiveTestimonials", () => {
     vi.useRealTimers();
   });
 
-  it("renders successful withdrawal alerts ($750-$88,000) without next-update writeup and rotates only after 180 seconds", () => {
-    render(<LiveTestimonials language="en" />);
+  it("generates randomized settlement alerts ($750-$88,000) with distinct receivers, amounts, and references", () => {
+    const initial = createInitialRandomAlerts(3);
+    expect(initial).toHaveLength(3);
 
-    const [first, second, third, fourth] = WITHDRAWAL_ALERTS;
-    if (!first || !second || !third || !fourth) {
-      throw new Error("Expected at least four withdrawal alerts");
+    const names = new Set(initial.map((item) => item.name));
+    const amounts = new Set(initial.map((item) => item.amount));
+    expect(names.size).toBe(3);
+    expect(amounts.size).toBe(3);
+
+    for (const alert of initial) {
+      expect(alert.amount).toBeGreaterThanOrEqual(MIN_WITHDRAWAL_AMOUNT);
+      expect(alert.amount).toBeLessThanOrEqual(MAX_WITHDRAWAL_AMOUNT);
+      expect(alert.reference).toMatch(/^VC-••\d{4}$/);
+      expect(alert.initials).toMatch(/^[A-Z]{2}$/);
     }
+
+    const next = createRandomWithdrawalAlert(initial, 999);
+    expect(next.amount).toBeGreaterThanOrEqual(MIN_WITHDRAWAL_AMOUNT);
+    expect(next.amount).toBeLessThanOrEqual(MAX_WITHDRAWAL_AMOUNT);
+    expect(names.has(next.name)).toBe(false);
+    expect(amounts.has(next.amount)).toBe(false);
+  });
+
+  it("renders 3 randomized settlements and rotates to a new receiver and amount after 180 seconds", () => {
+    const { container } = render(<LiveTestimonials language="en" />);
 
     expect(TESTIMONIAL_UPDATE_INTERVAL_MS).toBe(180_000);
-    for (const alert of WITHDRAWAL_ALERTS) {
-      expect(alert.amount).toBeGreaterThanOrEqual(750);
-      expect(alert.amount).toBeLessThanOrEqual(88_000);
-    }
-
-    expect(screen.getByText(first.name)).toBeInTheDocument();
-    expect(screen.getByText(second.name)).toBeInTheDocument();
-    expect(screen.getByText(third.name)).toBeInTheDocument();
-    expect(screen.queryByText(fourth.name)).not.toBeInTheDocument();
-    expect(screen.getByText("$14,250")).toBeInTheDocument();
     expect(screen.queryByText(/next client update/i)).not.toBeInTheDocument();
+
+    const getSnapshot = () => ({
+      names: Array.from(container.querySelectorAll(".testimonial-name")).map((el) => el.textContent),
+      amounts: Array.from(container.querySelectorAll(".withdrawal-amount")).map((el) => el.textContent),
+      refs: Array.from(container.querySelectorAll(".withdrawal-detail-row dd")).map((el) => el.textContent),
+    });
+
+    const initial = getSnapshot();
+    expect(initial.names).toHaveLength(3);
+    expect(initial.amounts).toHaveLength(3);
 
     act(() => {
       vi.advanceTimersByTime(180_000 - 1);
     });
 
-    expect(screen.getByText(first.name)).toBeInTheDocument();
-    expect(screen.queryByText(fourth.name)).not.toBeInTheDocument();
+    expect(getSnapshot()).toEqual(initial);
 
     act(() => {
       vi.advanceTimersByTime(1);
     });
 
-    expect(screen.getByText(second.name)).toBeInTheDocument();
-    expect(screen.getByText(third.name)).toBeInTheDocument();
-    expect(screen.getByText(fourth.name)).toBeInTheDocument();
-    expect(screen.queryByText(first.name)).not.toBeInTheDocument();
-    expect(screen.getByText("$88,000")).toBeInTheDocument();
+    const afterTick = getSnapshot();
+    expect(afterTick.names).toHaveLength(3);
+    expect(afterTick.names[0]).not.toBe(initial.names[0]);
+    expect(afterTick.amounts[0]).not.toBe(initial.amounts[0]);
+    expect(afterTick.names[1]).toBe(initial.names[0]);
+    expect(afterTick.names[2]).toBe(initial.names[1]);
+    expect(afterTick.refs).not.toEqual(initial.refs);
   });
 });
