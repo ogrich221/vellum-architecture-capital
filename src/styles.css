@@ -308,7 +308,9 @@ h2 { font-size: 37px; line-height: 1.27; letter-spacing: -.9px; margin-top: 18px
 .testimonial-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .testimonial-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 8px; letter-spacing: 1.25px; text-transform: uppercase; font-weight: 600; color: var(--foreground); }
 .testimonial-recency { font-size: 10px; color: var(--muted-foreground); white-space: nowrap; }
-.testimonial-quote { margin: 18px 0 24px; font-family: var(--font-display); font-size: 17px; line-height: 1.55; color: var(--foreground); }
+.withdrawal-body { margin: 22px 0 24px; }
+.withdrawal-amount { font-family: var(--font-display); font-size: 34px; line-height: 1.15; letter-spacing: -.6px; color: var(--foreground); }
+.withdrawal-channel { font-size: 11px; color: var(--muted-foreground); margin-top: 6px; }
 .testimonial-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px; margin-top: auto; }
 .testimonial-author { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .testimonial-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; letter-spacing: .6px; flex-shrink: 0; }
@@ -319,4 +321,4 @@ h2 { font-size: 37px; line-height: 1.27; letter-spacing: -.9px; margin-top: 18px
 .verified-pill svg { color: var(--gold); }
 .testimonial-timestamp { font-size: 9px; color: var(--muted-foreground); }
 @media (max-width: 900px) { .testimonials-grid { grid-template-columns: 1fr; } .live-telemetry { align-items: flex-start; width: 100%; } }
-@media (max-width: 640px) { .testimonials-section { padding-top: 44px; padding-bottom: 44px; } .testimonial-card { padding: 22px 20px 18px; } .testimonial-quote { font-size: 16px; } .testimonial-footer { flex-direction: column; align-items: flex-start; } .testimonial-verified { align-items: flex-start; } }
+@media (max-width: 640px) { .testimonials-section { padding-top: 44px; padding-bottom: 44px; } .testimonial-card { padding: 22px 20px 18px; } .withdrawal-amount { font-size: 30px; } .testimonial-footer { flex-direction: column; align-items: flex-start; } .testimonial-verified { align-items: flex-start; } }

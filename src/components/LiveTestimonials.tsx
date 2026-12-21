@@ -1,39 +1,40 @@
 import { useEffect, useState } from "react";
-import { Check, Clock, Radio } from "lucide-react";
+import { Check, Radio } from "lucide-react";
 import { type Language } from "@/lib/translations";
-import { CLIENT_TESTIMONIALS, TESTIMONIAL_UPDATE_INTERVAL_MS } from "@/lib/testimonials";
+import { WITHDRAWAL_ALERTS, TESTIMONIAL_UPDATE_INTERVAL_MS } from "@/lib/testimonials";
 
-const VISIBLE_TESTIMONIALS = 3;
+const VISIBLE_ALERTS = 3;
 
 function formatLiveDateTime(timestamp: number, language: Language): string {
   return new Intl.DateTimeFormat(language, {
-    dateStyle: 'medium',
-    timeStyle: 'medium',
+    dateStyle: "medium",
+    timeStyle: "medium",
   }).format(new Date(timestamp));
 }
 
 function formatEntryTimestamp(timestamp: number, language: Language): string {
   return new Intl.DateTimeFormat(language, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   }).format(new Date(timestamp));
 }
 
 function formatRelativeRecency(entryTimestamp: number, now: number, language: Language): string {
   const diffSeconds = Math.max(0, Math.floor((now - entryTimestamp) / 1000));
-  if (diffSeconds < 45) return 'Just now';
-  const rtf = new Intl.RelativeTimeFormat(language, { numeric: 'auto', style: 'short' });
+  if (diffSeconds < 45) return "Just now";
+  const rtf = new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" });
   const diffMinutes = Math.round(diffSeconds / 60);
-  return rtf.format(-diffMinutes, 'minute');
+  return rtf.format(-diffMinutes, "minute");
 }
 
-function formatCountdown(remainingMs: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+function formatUsdAmount(amount: number): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(amount);
 }
 
 export function LiveTestimonials({ language }: { language: Language }) {
@@ -54,7 +55,7 @@ export function LiveTestimonials({ language }: { language: Language }) {
 
     const rotationTimer = window.setInterval(() => {
       const tickTime = Date.now();
-      setCycleIndex(prev => (prev + 1) % CLIENT_TESTIMONIALS.length);
+      setCycleIndex(prev => (prev + 1) % WITHDRAWAL_ALERTS.length);
       setLastUpdatedAt(tickTime);
       setNow(tickTime);
     }, TESTIMONIAL_UPDATE_INTERVAL_MS);
@@ -65,17 +66,13 @@ export function LiveTestimonials({ language }: { language: Language }) {
     };
   }, []);
 
-  const visibleEntries = Array.from({ length: VISIBLE_TESTIMONIALS }, (_, offset) => {
-    const itemIndex = (cycleIndex + offset) % CLIENT_TESTIMONIALS.length;
-    const item = CLIENT_TESTIMONIALS[itemIndex];
+  const visibleEntries = Array.from({ length: VISIBLE_ALERTS }, (_, offset) => {
+    const itemIndex = (cycleIndex + offset) % WITHDRAWAL_ALERTS.length;
+    const item = WITHDRAWAL_ALERTS[itemIndex];
     if (!item) return null;
     const entryTimestamp = mounted ? lastUpdatedAt - offset * TESTIMONIAL_UPDATE_INTERVAL_MS : 0;
     return { item, entryTimestamp, isLatest: offset === 0 };
   }).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-
-  const nextUpdateRemainingMs = mounted
-    ? Math.max(0, lastUpdatedAt + TESTIMONIAL_UPDATE_INTERVAL_MS - now)
-    : TESTIMONIAL_UPDATE_INTERVAL_MS;
 
   const latestEntry = visibleEntries[0]?.item;
 
@@ -91,12 +88,12 @@ export function LiveTestimonials({ language }: { language: Language }) {
             <span className="live-indicator" aria-hidden="true">
               <span className="live-dot" />
             </span>
-            04 / LIVE PLATFORM UPDATES
+            04 / LIVE WITHDRAWAL ALERTS
           </div>
           <h2 id="client-updates-title">
-            Voices from clients
+            Verified client withdrawals
             <br />
-            <em>updated in real time.</em>
+            <em>settled in real time.</em>
           </h2>
         </div>
 
@@ -108,35 +105,28 @@ export function LiveTestimonials({ language }: { language: Language }) {
               className="telemetry-value tabular-nums"
               dateTime={mounted ? new Date(now).toISOString() : undefined}
             >
-              {mounted ? formatLiveDateTime(now, language) : 'Synchronizing…'}
+              {mounted ? formatLiveDateTime(now, language) : "Synchronizing…"}
             </time>
-          </div>
-          <div className="telemetry-row telemetry-sub">
-            <Clock size={13} aria-hidden="true" />
-            <span>Next client update in</span>
-            <span className="telemetry-countdown tabular-nums">
-              {formatCountdown(nextUpdateRemainingMs)}
-            </span>
           </div>
         </div>
       </div>
 
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {mounted && cycleIndex > 0 && latestEntry
-          ? `New platform update from ${latestEntry.name} in ${latestEntry.location}: ${latestEntry.updateType}`
-          : ''}
+          ? `Successful withdrawal alert: ${latestEntry.name} in ${latestEntry.location}, ${formatUsdAmount(latestEntry.amount)}`
+          : ""}
       </span>
 
       <div className="testimonials-grid">
         {visibleEntries.map(({ item, entryTimestamp, isLatest }) => (
           <article
             key={item.id}
-            className={isLatest ? 'testimonial-card is-latest' : 'testimonial-card'}
+            className={isLatest ? "testimonial-card is-latest" : "testimonial-card"}
           >
             <div className="testimonial-top">
               <span className="testimonial-badge">
                 {isLatest && <span className="status-dot" aria-hidden="true" />}
-                {item.updateType}
+                Withdrawal Successful
               </span>
               {mounted ? (
                 <time
@@ -150,7 +140,10 @@ export function LiveTestimonials({ language }: { language: Language }) {
               )}
             </div>
 
-            <blockquote className="testimonial-quote">“{item.quote}”</blockquote>
+            <div className="withdrawal-body">
+              <div className="withdrawal-amount tabular-nums">{formatUsdAmount(item.amount)}</div>
+              <div className="withdrawal-channel">Disbursed via {item.channel}</div>
+            </div>
 
             <footer className="testimonial-footer">
               <div className="testimonial-author">
@@ -159,16 +152,14 @@ export function LiveTestimonials({ language }: { language: Language }) {
                 </span>
                 <div>
                   <div className="testimonial-name">{item.name}</div>
-                  <div className="testimonial-meta">
-                    {item.role} · {item.location}
-                  </div>
+                  <div className="testimonial-meta">{item.location}</div>
                 </div>
               </div>
 
               <div className="testimonial-verified">
                 <span className="verified-pill">
                   <Check size={12} aria-hidden="true" />
-                  Verified update
+                  Completed
                 </span>
                 {mounted && (
                   <time
