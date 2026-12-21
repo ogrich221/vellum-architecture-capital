@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowDownLeft, Check, Radio } from "lucide-react";
+import { ArrowDownLeft, Check, Radio, ShieldCheck } from "lucide-react";
 import { type Language } from "@/lib/translations";
 import { WITHDRAWAL_ALERTS, TESTIMONIAL_UPDATE_INTERVAL_MS } from "@/lib/testimonials";
 
@@ -35,6 +35,14 @@ function formatUsdAmount(amount: number): string {
     currency: "USD",
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+function formatReferenceCode(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) % 10000;
+  }
+  return `VC-••${String(hash).padStart(4, "0")}`;
 }
 
 export function LiveTestimonials({ language }: { language: Language }) {
@@ -88,19 +96,19 @@ export function LiveTestimonials({ language }: { language: Language }) {
             <span className="live-indicator" aria-hidden="true">
               <span className="live-dot" />
             </span>
-            04 / LIVE WITHDRAWAL ALERTS
+            04 / DIRECT CLIENT SETTLEMENTS
           </div>
           <h2 id="client-updates-title">
-            Verified client withdrawals
+            Direct client withdrawals
             <br />
-            <em>settled in real time.</em>
+            <em>settled with full transparency.</em>
           </h2>
         </div>
 
         <div className="live-telemetry" aria-label="Live platform feed status">
           <div className="telemetry-row">
             <Radio size={14} aria-hidden="true" />
-            <span className="telemetry-label">Live time</span>
+            <span className="telemetry-label">Settlement feed</span>
             <time
               className="telemetry-value tabular-nums"
               dateTime={mounted ? new Date(now).toISOString() : undefined}
@@ -125,9 +133,12 @@ export function LiveTestimonials({ language }: { language: Language }) {
           >
             <div className="testimonial-top">
               <span className="testimonial-badge">
-                {isLatest && <span className="status-dot" aria-hidden="true" />}
-                <ArrowDownLeft size={16} aria-hidden="true" />
-                Withdrawal Successful
+                {isLatest ? (
+                  <span className="status-dot" aria-hidden="true" />
+                ) : (
+                  <ArrowDownLeft size={14} aria-hidden="true" />
+                )}
+                Direct Withdrawal
               </span>
               {mounted ? (
                 <time
@@ -142,8 +153,21 @@ export function LiveTestimonials({ language }: { language: Language }) {
             </div>
 
             <div className="withdrawal-body">
-              <div className="withdrawal-amount tabular-nums">{formatUsdAmount(item.amount)}</div>
-              <div className="withdrawal-channel">Disbursed via {item.channel}</div>
+              <div className="withdrawal-caption">Settled Disbursement</div>
+              <div className="withdrawal-amount-row">
+                <span className="withdrawal-amount tabular-nums">{formatUsdAmount(item.amount)}</span>
+                <span className="withdrawal-currency">USD</span>
+              </div>
+              <dl className="withdrawal-details">
+                <div className="withdrawal-detail-row">
+                  <dt>Settlement rail</dt>
+                  <dd>{item.channel}</dd>
+                </div>
+                <div className="withdrawal-detail-row">
+                  <dt>Reference</dt>
+                  <dd className="tabular-nums">{formatReferenceCode(item.id)}</dd>
+                </div>
+              </dl>
             </div>
 
             <footer className="testimonial-footer">
@@ -159,8 +183,9 @@ export function LiveTestimonials({ language }: { language: Language }) {
 
               <div className="testimonial-verified">
                 <span className="verified-pill">
-                  <Check size={12} aria-hidden="true" />
-                  Completed
+                  <ShieldCheck size={12} aria-hidden="true" />
+                  <span>Settled</span>
+                  <Check size={11} aria-hidden="true" />
                 </span>
                 {mounted && (
                   <time
