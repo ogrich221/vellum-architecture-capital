@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+- Use TanStack Start file-based routing and semantic design tokens in src/styles.css; this keeps navigation and the brand theme consistent.
+- Keep this homepage informational, with email contact and no investment processing or account simulation; financial transactions need separate verified services.
