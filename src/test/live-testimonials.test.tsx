@@ -13,7 +13,7 @@ describe("LiveTestimonials", () => {
     vi.useRealTimers();
   });
 
-  it("renders successful withdrawal alerts ($750-$88,000) without next-update writeup and rotates only after 180 minutes", () => {
+  it("renders successful withdrawal alerts ($750-$88,000) without next-update writeup and rotates only after 180 seconds", () => {
     render(<LiveTestimonials language="en" />);
 
     const [first, second, third, fourth] = WITHDRAWAL_ALERTS;
@@ -21,7 +21,7 @@ describe("LiveTestimonials", () => {
       throw new Error("Expected at least four withdrawal alerts");
     }
 
-    expect(TESTIMONIAL_UPDATE_INTERVAL_MS).toBe(10_800_000);
+    expect(TESTIMONIAL_UPDATE_INTERVAL_MS).toBe(180_000);
     for (const alert of WITHDRAWAL_ALERTS) {
       expect(alert.amount).toBeGreaterThanOrEqual(750);
       expect(alert.amount).toBeLessThanOrEqual(88_000);
@@ -35,7 +35,7 @@ describe("LiveTestimonials", () => {
     expect(screen.queryByText(/next client update/i)).not.toBeInTheDocument();
 
     act(() => {
-      vi.advanceTimersByTime(10_800_000 - 1);
+      vi.advanceTimersByTime(180_000 - 1);
     });
 
     expect(screen.getByText(first.name)).toBeInTheDocument();

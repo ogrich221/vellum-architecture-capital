@@ -1,4 +1,4 @@
-export const TESTIMONIAL_UPDATE_INTERVAL_MS = 180 * 60 * 1000;
+export const TESTIMONIAL_UPDATE_INTERVAL_MS = 180 * 1000;
 
 export interface WithdrawalAlert {
   id: string;
