@@ -32,20 +32,23 @@ export function AppHeader({ isAdmin }: { isAdmin: boolean }) {
   }
 
   return (
-    <header className="border-b border-border bg-deep">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-deep/75 backdrop-blur-xl">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <div className="flex h-[72px] items-center justify-between gap-4">
           <BrandLink />
           <div className="flex items-center gap-2">
             <HistoryNav fallbackTo="/" />
-            <Button variant="outline" size="sm" className="bg-transparent" onClick={handleSignOut}>
+            <Button variant="outline" size="sm" className="border-white/15 bg-white/[0.03] backdrop-blur-sm hover:bg-white/[0.08]" onClick={handleSignOut}>
               <LogOut aria-hidden="true" /> Sign out
             </Button>
           </div>
         </div>
         <nav aria-label="Account navigation" className="flex gap-6">
-          <Link to="/account" className={tabClass}>My profile</Link>
-          {isAdmin && <Link to="/admin" className={tabClass}>Admin dashboard</Link>}
+          {isAdmin ? (
+            <Link to="/admin" className={tabClass}>Admin dashboard</Link>
+          ) : (
+            <Link to="/account" className={tabClass}>My profile</Link>
+          )}
         </nav>
       </div>
     </header>

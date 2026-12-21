@@ -2,9 +2,21 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PasswordInput } from "@/components/PasswordInput";
 import { BrandLoadingScreen } from "@/components/BrandLoadingScreen";
+import { AppHeader } from "@/components/AppHeader";
 
 vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+  useNavigate: () => vi.fn(),
+  useRouter: () => ({ history: { back: vi.fn(), forward: vi.fn() }, navigate: vi.fn() }),
   useRouterState: () => false,
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ cancelQueries: vi.fn(), clear: vi.fn() }),
 }));
 
 describe("PasswordInput", () => {
@@ -37,5 +49,21 @@ describe("BrandLoadingScreen", () => {
     expect(screen.getByRole("status", { name: "Loading Vellum Capital" })).toBeInTheDocument();
     expect(screen.getByText(/VELLUM/i)).toBeInTheDocument();
     expect(screen.getByText(/CAPITAL/i)).toBeInTheDocument();
+  });
+});
+
+describe("AppHeader", () => {
+  it("shows only Admin dashboard (no My profile) when isAdmin is true", () => {
+    render(<AppHeader isAdmin />);
+
+    expect(screen.getByText("Admin dashboard")).toBeInTheDocument();
+    expect(screen.queryByText("My profile")).not.toBeInTheDocument();
+  });
+
+  it("shows My profile and hides Admin dashboard when isAdmin is false", () => {
+    render(<AppHeader isAdmin={false} />);
+
+    expect(screen.getByText("My profile")).toBeInTheDocument();
+    expect(screen.queryByText("Admin dashboard")).not.toBeInTheDocument();
   });
 });

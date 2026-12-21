@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { Ban, Eye, MoreHorizontal, RotateCcw, Search, Trash2, UserCheck, UserPlus, Users, UserX } from "lucide-react";
+import { Ban, Eye, MoreHorizontal, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CLIENTS_PAGE_SIZE } from "@/lib/account-rules";
@@ -48,6 +48,12 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+function initialsOf(name: string, email: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}` : (parts[0] ?? email).slice(0, 2);
+  return letters.toUpperCase();
+}
 
 function StatusBadge({ status }: { status: string }) {
   const suspended = status === "suspended";
@@ -113,36 +119,53 @@ function AdminPage() {
   ];
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[radial-gradient(900px_420px_at_85%_-10%,oklch(0.78_0.15_158/0.12),transparent_70%),radial-gradient(700px_380px_at_8%_20%,oklch(0.6_0.118_184.7/0.09),transparent_65%)]">
       <AppHeader isAdmin />
-      <main className="mx-auto grid max-w-6xl gap-6 px-5 py-8 sm:px-8 sm:py-10">
-        <div className="grid gap-1">
-          <div className="eyebrow">Admin dashboard</div>
-          <h1 className="text-3xl">Client accounts</h1>
-          <p className="text-sm text-muted-foreground">View every registered client, suspend access, or remove an account.</p>
+      <main className="mx-auto grid max-w-6xl gap-7 px-5 py-8 sm:px-8 sm:py-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="grid gap-1.5">
+            <div className="eyebrow">
+              <span className="status-dot" aria-hidden="true" />
+              Administrator console
+            </div>
+            <h1 className="text-3xl sm:text-4xl">Client directory</h1>
+            <p className="text-sm text-muted-foreground">Oversee registered client accounts, access status, and profile records.</p>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-card/55 px-3.5 py-1.5 font-mono text-xs text-muted-foreground backdrop-blur-md">
+            <ShieldCheck size={14} className="text-primary" aria-hidden="true" />
+            <span>Elevated access</span>
+          </div>
         </div>
 
         <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {stats.map((item) => (
-            <div key={item.label} className="grid gap-3 rounded-xl border border-border bg-card p-5">
-              <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">{item.label}<item.icon size={16} className="shrink-0 text-primary" aria-hidden="true" /></dt>
-              <dd className="font-display text-3xl font-medium tabular-nums">{item.value ?? "–"}</dd>
+            <div
+              key={item.label}
+              className="grid gap-3 rounded-2xl border border-white/10 bg-card/55 p-5 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-colors hover:border-primary/35"
+            >
+              <dt className="flex items-center justify-between gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <span>{item.label}</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                  <item.icon size={15} aria-hidden="true" />
+                </span>
+              </dt>
+              <dd className="font-display text-3xl font-medium tracking-tight tabular-nums">{item.value ?? "–"}</dd>
             </div>
           ))}
         </dl>
 
-        <section className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-6">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <section className="grid gap-5 rounded-2xl border border-white/10 bg-card/55 p-4 shadow-[0_28px_70px_-30px_rgba(0,0,0,0.75),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:p-6">
+          <div className="grid gap-3 rounded-xl border border-white/10 bg-deep/60 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <form onSubmit={handleSearch} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2" role="search">
               <div className="relative">
                 <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input aria-label="Search clients" placeholder="Search by name or email" className="pl-9" value={term} onChange={(event) => setTerm(event.target.value)} />
+                <Input aria-label="Search clients" placeholder="Search by name or email" className="border-white/10 bg-background/60 pl-9 backdrop-blur-sm" value={term} onChange={(event) => setTerm(event.target.value)} />
               </div>
-              <Button type="submit" variant="secondary">Search</Button>
+              <Button type="submit" variant="secondary" className="border border-white/10 bg-white/[0.06] hover:bg-white/[0.12]">Search</Button>
             </form>
             <Select value={status} onValueChange={(value) => void navigate({ to: ".", search: (previous) => ({ ...(previous.q ? { q: previous.q } : {}), ...(value === "active" || value === "suspended" ? { status: value } : {}) }) })}>
-              <SelectTrigger aria-label="Filter by status" className="sm:w-44"><SelectValue /></SelectTrigger>
-              <SelectContent>
+              <SelectTrigger aria-label="Filter by status" className="border-white/10 bg-background/60 backdrop-blur-sm sm:w-44"><SelectValue /></SelectTrigger>
+              <SelectContent className="border-white/15 bg-card/90 backdrop-blur-xl">
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="active">Active</SelectItem>
                 <SelectItem value="suspended">Suspended</SelectItem>
@@ -175,10 +198,17 @@ function AdminPage() {
                   {data.clients.map((client) => {
                     const isSelf = client.id === data.currentUserId;
                     return (
-                      <TableRow key={client.id}>
-                        <TableCell className="max-w-[220px]">
-                          <div className="truncate font-medium">{client.full_name || "Name not provided"}{isSelf && <span className="text-muted-foreground"> (you)</span>}</div>
-                          <div className="truncate text-xs text-muted-foreground">{client.email}</div>
+                      <TableRow key={client.id} className="border-white/10 transition-colors hover:bg-white/[0.03]">
+                        <TableCell className="max-w-[260px]">
+                          <div className="flex items-center gap-3">
+                            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] font-mono text-xs font-medium text-foreground">
+                              {initialsOf(client.full_name, client.email)}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate font-medium">{client.full_name || "Name not provided"}{isSelf && <span className="text-muted-foreground"> (you)</span>}</div>
+                              <div className="truncate text-xs text-muted-foreground">{client.email}</div>
+                            </div>
+                          </div>
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground md:table-cell">{[client.city, client.country].filter(Boolean).join(", ") || "—"}</TableCell>
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{dateFormat.format(new Date(client.created_at))}</TableCell>
@@ -225,7 +255,7 @@ function AdminPage() {
       </main>
 
       <Dialog open={viewing !== null} onOpenChange={(open) => { if (!open) setViewing(null); }}>
-        <DialogContent>
+        <DialogContent className="border-white/15 bg-card/85 backdrop-blur-xl">
           <DialogHeader>
             <DialogTitle className="!mt-0 !text-xl">{viewing?.full_name || "Name not provided"}</DialogTitle>
             <DialogDescription>{viewing?.email}</DialogDescription>
@@ -250,7 +280,7 @@ function AdminPage() {
       </Dialog>
 
       <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open && !action.isPending) setConfirming(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent className="border-white/15 bg-card/85 backdrop-blur-xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="!mt-0 !text-xl">{confirming?.action === "remove" ? "Remove this account?" : "Suspend this account?"}</AlertDialogTitle>
             <AlertDialogDescription>

@@ -1,4 +1,4 @@
-import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, redirect, type ErrorComponentProps } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -9,6 +9,7 @@ import { accountQueryOptions } from "@/lib/account-queries";
 import { INVESTMENT_FOCUS_OPTIONS, MIN_PASSWORD_LENGTH, profileSchema, type ProfileInput } from "@/lib/account-rules";
 import { updateMyProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +29,10 @@ export const Route = createFileRoute("/_authenticated/account")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  beforeLoad: async ({ context }) => {
+    const { data } = await supabase.rpc("has_role", { _user_id: context.user.id, _role: "admin" });
+    if (data === true) throw redirect({ to: "/admin" });
+  },
   loader: ({ context }) => context.queryClient.ensureQueryData(accountQueryOptions),
   component: AccountPage,
   errorComponent: AccountError,
@@ -214,11 +219,11 @@ function PasswordCard() {
       <h3 className="text-lg">Change password</h3>
       <div className="grid gap-2">
         <Label htmlFor="current-password">Current password</Label>
-        <Input id="current-password" type="password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} />
+        <PasswordInput id="current-password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="next-password">New password</Label>
-        <Input id="next-password" type="password" autoComplete="new-password" required value={next} onChange={(event) => setNext(event.target.value)} />
+        <PasswordInput id="next-password" autoComplete="new-password" required value={next} onChange={(event) => setNext(event.target.value)} />
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" variant="secondary" className="w-fit" disabled={busy}>{busy ? "Updating…" : "Update password"}</Button>
