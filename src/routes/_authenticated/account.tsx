@@ -30,8 +30,15 @@ export const Route = createFileRoute("/_authenticated/account")({
     ],
   }),
   beforeLoad: async ({ context }) => {
-    const { data } = await supabase.rpc("has_role", { _user_id: context.user.id, _role: "admin" });
-    if (data === true) throw redirect({ to: "/admin" });
+    const [{ data: isAdmin }, { data: authData }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: context.user.id, _role: "admin" }),
+      supabase.auth.getUser(),
+    ]);
+    if (isAdmin === true) throw redirect({ to: "/admin" });
+    if (authData.user?.user_metadata?.["approval_status"] === "pending") {
+      await supabase.auth.signOut();
+      throw redirect({ to: "/auth", search: { pending: "1" } });
+    }
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(accountQueryOptions),
   component: AccountPage,

@@ -2,11 +2,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { Ban, Eye, MoreHorizontal, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX } from "lucide-react";
+import { Ban, Clock, Eye, MoreHorizontal, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, Users, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CLIENTS_PAGE_SIZE } from "@/lib/account-rules";
-import { listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
+import { approveClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -16,16 +16,16 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-type StatusFilter = "all" | "active" | "suspended";
+type StatusFilter = "all" | "pending" | "active" | "suspended";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  validateSearch: (search: Record<string, unknown>): { q?: string; status?: "active" | "suspended"; page?: number } => {
+  validateSearch: (search: Record<string, unknown>): { q?: string; status?: "pending" | "active" | "suspended"; page?: number } => {
     const q = search["q"];
     const status = search["status"];
     const page = Number(search["page"]);
     return {
       ...(typeof q === "string" && q ? { q: q.slice(0, 60) } : typeof q === "number" ? { q: String(q) } : {}),
-      ...(status === "active" || status === "suspended" ? { status } : {}),
+      ...(status === "pending" || status === "active" || status === "suspended" ? { status } : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {}),
     };
   },
@@ -55,12 +55,27 @@ function initialsOf(name: string, email: string) {
   return letters.toUpperCase();
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const suspended = status === "suspended";
+function StatusBadge({ status, approvalStatus }: { status: string; approvalStatus?: "pending" | "approved" }) {
+  if (status === "suspended") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-0.5 text-xs font-medium text-destructive">
+        <span className="size-1.5 rounded-full bg-destructive" />
+        Suspended
+      </span>
+    );
+  }
+  if (approvalStatus === "pending") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-xs font-medium text-amber-300">
+        <span className="size-1.5 rounded-full bg-amber-300" />
+        Pending approval
+      </span>
+    );
+  }
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${suspended ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/40 bg-primary/10 text-primary"}`}>
-      <span className={`size-1.5 rounded-full ${suspended ? "bg-destructive" : "bg-primary"}`} />
-      {suspended ? "Suspended" : "Active"}
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+      <span className="size-1.5 rounded-full bg-primary" />
+      Active
     </span>
   );
 }
@@ -77,6 +92,7 @@ function AdminPage() {
   const [confirming, setConfirming] = useState<{ client: ClientProfile; action: "suspend" | "remove" } | null>(null);
 
   const list = useServerFn(listClients);
+  const approve = useServerFn(approveClient);
   const changeStatus = useServerFn(setClientStatus);
   const remove = useServerFn(removeClient);
 
@@ -87,18 +103,28 @@ function AdminPage() {
   });
 
   const action = useMutation({
-    mutationFn: async (input: { client: ClientProfile; action: "suspend" | "reactivate" | "remove" }) => {
+    mutationFn: async (input: { client: ClientProfile; action: "approve" | "suspend" | "reactivate" | "remove" }) => {
       const result =
         input.action === "remove"
           ? await remove({ data: { userId: input.client.id } })
-          : await changeStatus({ data: { userId: input.client.id, status: input.action === "suspend" ? "suspended" : "active" } });
+          : input.action === "approve"
+            ? await approve({ data: { userId: input.client.id } })
+            : await changeStatus({ data: { userId: input.client.id, status: input.action === "suspend" ? "suspended" : "active" } });
       if (!result.ok) throw new Error(result.error);
       return input;
     },
     onSuccess: async (input) => {
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
       const name = input.client.full_name || input.client.email;
-      toast.success(input.action === "remove" ? `${name} was removed` : input.action === "suspend" ? `${name} was suspended` : `${name} was reactivated`);
+      toast.success(
+        input.action === "remove"
+          ? `${name} was removed`
+          : input.action === "approve"
+            ? `${name} was approved`
+            : input.action === "suspend"
+              ? `${name} was suspended`
+              : `${name} was reactivated`,
+      );
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "That didn't work. Please try again."),
     onSettled: () => setConfirming(null),
@@ -113,9 +139,9 @@ function AdminPage() {
   const pages = data ? Math.max(1, Math.ceil(data.matching / CLIENTS_PAGE_SIZE)) : 1;
   const stats = [
     { label: "Total clients", value: data?.stats.total, icon: Users },
+    { label: "Pending approval", value: data?.stats.pending, icon: Clock },
     { label: "Active", value: data?.stats.active, icon: UserCheck },
     { label: "Suspended", value: data?.stats.suspended, icon: UserX },
-    { label: "Joined in last 30 days", value: data?.stats.recent, icon: UserPlus },
   ];
 
   return (
@@ -163,10 +189,11 @@ function AdminPage() {
               </div>
               <Button type="submit" variant="secondary" className="border border-white/10 bg-white/[0.06] hover:bg-white/[0.12]">Search</Button>
             </form>
-            <Select value={status} onValueChange={(value) => void navigate({ to: ".", search: (previous) => ({ ...(previous.q ? { q: previous.q } : {}), ...(value === "active" || value === "suspended" ? { status: value } : {}) }) })}>
+            <Select value={status} onValueChange={(value) => void navigate({ to: ".", search: (previous) => ({ ...(previous.q ? { q: previous.q } : {}), ...(value === "pending" || value === "active" || value === "suspended" ? { status: value } : {}) }) })}>
               <SelectTrigger aria-label="Filter by status" className="border-white/10 bg-background/60 backdrop-blur-sm sm:w-44"><SelectValue /></SelectTrigger>
               <SelectContent className="border-white/15 bg-card/90 backdrop-blur-xl">
                 <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="pending">Pending approval</SelectItem>
                 <SelectItem value="active">Active</SelectItem>
                 <SelectItem value="suspended">Suspended</SelectItem>
               </SelectContent>
@@ -212,27 +239,44 @@ function AdminPage() {
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground md:table-cell">{[client.city, client.country].filter(Boolean).join(", ") || "—"}</TableCell>
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{dateFormat.format(new Date(client.created_at))}</TableCell>
-                        <TableCell><StatusBadge status={client.status} /></TableCell>
+                        <TableCell><StatusBadge status={client.status} approvalStatus={client.approval_status} /></TableCell>
                         <TableCell>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" aria-label={`Actions for ${client.full_name || client.email}`}><MoreHorizontal aria-hidden="true" /></Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => setViewing(client)}><Eye aria-hidden="true" /> View details</DropdownMenuItem>
-                              {!isSelf && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  {client.status === "suspended" ? (
-                                    <DropdownMenuItem onSelect={() => action.mutate({ client, action: "reactivate" })}><UserCheck aria-hidden="true" /> Reactivate account</DropdownMenuItem>
-                                  ) : (
-                                    <DropdownMenuItem onSelect={() => setConfirming({ client, action: "suspend" })}><Ban aria-hidden="true" /> Suspend account</DropdownMenuItem>
-                                  )}
-                                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirming({ client, action: "remove" })}><Trash2 aria-hidden="true" /> Remove account</DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {!isSelf && client.approval_status === "pending" && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 border-primary/40 bg-primary/10 px-2.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"
+                                disabled={action.isPending}
+                                onClick={() => action.mutate({ client, action: "approve" })}
+                              >
+                                Approve
+                              </Button>
+                            )}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" aria-label={`Actions for ${client.full_name || client.email}`}><MoreHorizontal aria-hidden="true" /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setViewing(client)}><Eye aria-hidden="true" /> View details</DropdownMenuItem>
+                                {!isSelf && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    {client.approval_status === "pending" && (
+                                      <DropdownMenuItem onSelect={() => action.mutate({ client, action: "approve" })}><UserCheck aria-hidden="true" /> Approve account</DropdownMenuItem>
+                                    )}
+                                    {client.status === "suspended" ? (
+                                      <DropdownMenuItem onSelect={() => action.mutate({ client, action: "reactivate" })}><UserCheck aria-hidden="true" /> Reactivate account</DropdownMenuItem>
+                                    ) : (
+                                      <DropdownMenuItem onSelect={() => setConfirming({ client, action: "suspend" })}><Ban aria-hidden="true" /> Suspend account</DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirming({ client, action: "remove" })}><Trash2 aria-hidden="true" /> Remove account</DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -263,7 +307,7 @@ function AdminPage() {
           {viewing && (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
               {([
-                ["Status", <StatusBadge key="s" status={viewing.status} />],
+                ["Status", <StatusBadge key="s" status={viewing.status} approvalStatus={viewing.approval_status} />],
                 ["Phone", viewing.phone || "—"],
                 ["Country", viewing.country || "—"],
                 ["City", viewing.city || "—"],

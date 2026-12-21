@@ -27,6 +27,48 @@ async function checkTarget(actorId: string, targetId: string) {
 }
 
 /** Call only after requireAdmin has verified the caller. */
+export async function getApprovalStatusMap(): Promise<Map<string, "pending" | "approved">> {
+  const map = new Map<string, "pending" | "approved">();
+  const { data, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+  if (error || !data?.users) return map;
+  for (const user of data.users) {
+    const raw = user.user_metadata?.["approval_status"];
+    map.set(user.id, raw === "pending" ? "pending" : "approved");
+  }
+  return map;
+}
+
+/** Call only after requireAdmin has verified the caller. */
+export async function approveAccount(actorId: string, targetId: string): Promise<ActionResult> {
+  const decision = await checkTarget(actorId, targetId);
+  if (!decision.allowed) return { ok: false, error: decision.reason };
+
+  const { data: userResult, error: fetchError } = await supabaseAdmin.auth.admin.getUserById(targetId);
+  if (fetchError || !userResult.user) {
+    return { ok: false, error: "Client account could not be found." };
+  }
+
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(targetId, {
+    ban_duration: "none",
+    user_metadata: {
+      ...(userResult.user.user_metadata ?? {}),
+      approval_status: "approved",
+    },
+  });
+  if (updateError) {
+    console.error("approveAccount", updateError.message);
+    return { ok: false, error: "The account could not be approved. Please try again." };
+  }
+
+  const { error } = await supabaseAdmin.from("profiles").update({ status: "active" }).eq("id", targetId);
+  if (error) {
+    console.error("approveAccount", error.message);
+    return { ok: false, error: "The account could not be approved. Please try again." };
+  }
+  return { ok: true };
+}
+
+/** Call only after requireAdmin has verified the caller. */
 export async function setAccountStatus(
   actorId: string,
   targetId: string,

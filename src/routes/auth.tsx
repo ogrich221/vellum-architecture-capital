@@ -16,9 +16,13 @@ const contact = "contactsupport@charteredplatinumcargo.click";
 type Mode = "signin" | "register" | "forgot";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { mode?: "register" | "forgot" } => {
+  validateSearch: (search: Record<string, unknown>): { mode?: "register" | "forgot"; pending?: string } => {
     const mode = search["mode"];
-    return mode === "register" || mode === "forgot" ? { mode } : {};
+    const pending = search["pending"];
+    return {
+      ...(mode === "register" || mode === "forgot" ? { mode } : {}),
+      ...(pending === "1" ? { pending: "1" } : {}),
+    };
   },
   head: () => ({
     meta: [
@@ -58,7 +62,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sent, setSent] = useState<"" | "confirm" | "reset">("");
+  const [sent, setSent] = useState<"" | "confirm" | "reset" | "pending">(search.pending === "1" ? "pending" : "");
 
   // Resolve the stored role before choosing the signed-in destination, including Google returns.
   useEffect(() => {
@@ -71,7 +75,16 @@ function AuthPage() {
         setError("Could not verify your account access. Please refresh and try again.");
         return;
       }
-      await navigate({ to: accountDestination(data === true), replace: true });
+      if (data === true) {
+        await navigate({ to: accountDestination(true), replace: true });
+        return;
+      }
+      if (user!.user_metadata?.["approval_status"] === "pending") {
+        await supabase.auth.signOut();
+        if (!cancelled) setSent("pending");
+        return;
+      }
+      await navigate({ to: accountDestination(false), replace: true });
     }
     void openAccount();
     return () => { cancelled = true; };
@@ -97,10 +110,19 @@ function AuthPage() {
         const { data, error: failure } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth`, data: { full_name: fullName.trim() } },
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth`,
+            data: { full_name: fullName.trim(), approval_status: "pending" },
+          },
         });
-        if (failure) setError(friendlyError(failure.message));
-        else if (!data.session) setSent("confirm");
+        if (failure) {
+          setError(friendlyError(failure.message));
+        } else {
+          if (data.session) {
+            await supabase.auth.signOut();
+          }
+          setSent("pending");
+        }
       } else {
         if (!email.trim()) return setError("Enter your email address.");
         const { error: failure } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -152,11 +174,13 @@ function AuthPage() {
           {sent ? (
             <div className="grid justify-items-center gap-4 py-4 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary"><MailCheck aria-hidden="true" /></span>
-              <h1 className="text-2xl">Check your email</h1>
+              <h1 className="text-2xl">{sent === "pending" ? "Waiting for approval" : "Check your email"}</h1>
               <p className="text-sm text-muted-foreground">
-                {sent === "confirm"
-                  ? `We sent a confirmation link to ${email.trim()}. Open it to activate your account, then sign in.`
-                  : `If an account exists for ${email.trim()}, a link to reset your password is on its way.`}
+                {sent === "pending"
+                  ? `Your client profile${email.trim() ? ` for ${email.trim()}` : ""} has been created and is waiting for administrator approval. You will be able to access your profile once approved.`
+                  : sent === "confirm"
+                    ? `We sent a confirmation link to ${email.trim()}. Open it to activate your account, then sign in.`
+                    : `If an account exists for ${email.trim()}, a link to reset your password is on its way.`}
               </p>
               <Button variant="outline" className="bg-transparent" onClick={() => switchMode("signin")}>Back to sign in</Button>
             </div>
