@@ -8,6 +8,7 @@ import { MarketUpdateCard } from "@/components/MarketUpdateCard";
 import { ReferAndEarnCard } from "@/components/ReferAndEarnCard";
 import { TransactionHistoryCard } from "@/components/TransactionHistoryCard";
 import { parseWalletBalances, referralCodeFromUserId } from "@/lib/account-rules";
+import { CRYPTO_ASSETS, formatCryptoUnits } from "@/lib/crypto-assets";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
@@ -176,5 +177,15 @@ describe("Wallet balances, Refer & Earn, and TransactionHistoryCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Withdrawals" }));
     expect(screen.queryByText("VC-••1042")).not.toBeInTheDocument();
     expect(screen.getByText("VC-••8821")).toBeInTheDocument();
+  });
+
+  it("provides cryptocurrency assets with dormant custody wallets and unit conversion", () => {
+    expect(CRYPTO_ASSETS.length).toBeGreaterThanOrEqual(6);
+    for (const asset of CRYPTO_ASSETS) {
+      expect(asset.dormantAddress.length).toBeGreaterThan(20);
+      expect(asset.spotUsd).toBeGreaterThan(0);
+    }
+    expect(formatCryptoUnits(96420, 96420, "BTC")).toBe("1.000000 BTC");
+    expect(formatCryptoUnits(500, 1, "USDT")).toBe("500.00 USDT");
   });
 });

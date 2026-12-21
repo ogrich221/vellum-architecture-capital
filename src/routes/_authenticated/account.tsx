@@ -31,6 +31,7 @@ import {
   type ProfileInput,
 } from "@/lib/account-rules";
 import { submitClientTransaction, updateMyProfile } from "@/lib/clients.functions";
+import { CRYPTO_ASSETS, formatCryptoUnits, type CryptoAsset } from "@/lib/crypto-assets";
 import { AppHeader } from "@/components/AppHeader";
 import { BalanceDisplay } from "@/components/BalanceDisplay";
 import { MarketUpdateCard } from "@/components/MarketUpdateCard";
@@ -59,21 +60,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const contact = "contactsupport@charteredplatinumcargo.click";
-
-const WITHDRAW_CHANNELS = [
-  "Wire Transfer",
-  "SEPA Instant",
-  "SWIFT Settlement",
-  "Private Custody",
-  "USDC (ERC-20)",
-] as const;
-
-const DEPOSIT_CHANNELS = [
-  { label: "Institutional Bank Wire", detail: "CH93 0076 2011 6238 5295 7 · Vellum Custody AG" },
-  { label: "SEPA / IBAN Transfer", detail: "DE89 3704 0044 0532 0130 00 · BIC COBADEFFXXX" },
-  { label: "USDC (ERC-20)", detail: "0x71C9...9A4E · Institutional Treasury Vault" },
-  { label: "BTC Custody", detail: "bc1qxy2k...wlh · SegWit Cold Custody" },
-] as const;
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -186,12 +172,12 @@ function AccountPage() {
   const [depositOpen, setDepositOpen] = useState(false);
 
   const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [withdrawChannel, setWithdrawChannel] = useState<string>(WITHDRAW_CHANNELS[0]);
+  const [withdrawSymbol, setWithdrawSymbol] = useState<CryptoAsset["symbol"]>("BTC");
   const [withdrawDestination, setWithdrawDestination] = useState("");
   const [withdrawError, setWithdrawError] = useState("");
 
   const [depositAmount, setDepositAmount] = useState("");
-  const [depositChannel, setDepositChannel] = useState<string>(DEPOSIT_CHANNELS[0].label);
+  const [depositSymbol, setDepositSymbol] = useState<CryptoAsset["symbol"]>("BTC");
   const [depositError, setDepositError] = useState("");
 
   const [form, setForm] = useState<ProfileInput>({
@@ -319,14 +305,14 @@ function AccountPage() {
       setWithdrawError("Amount exceeds your Available Funds Balance.");
       return;
     }
-    if (withdrawDestination.trim().length < 4) {
-      setWithdrawError("Enter your destination account or wallet reference.");
+    if (withdrawDestination.trim().length < 8) {
+      setWithdrawError(`Enter a valid ${selectedWithdrawAsset.symbol} receiving wallet address.`);
       return;
     }
     txMutation.mutate({
       type: "withdrawal",
       amount,
-      channel: withdrawChannel,
+      channel: `${selectedWithdrawAsset.symbol} (${selectedWithdrawAsset.network})`,
       destination: withdrawDestination.trim(),
     });
   }
@@ -335,14 +321,17 @@ function AccountPage() {
     event.preventDefault();
     setDepositError("");
     const amount = Number(depositAmount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setDepositError("Enter a valid deposit amount greater than $0.00.");
+    if (!Number.isFinite(amount) || amount < selectedDepositAsset.minDepositUsd) {
+      setDepositError(
+        `Minimum ${selectedDepositAsset.symbol} deposit is $${selectedDepositAsset.minDepositUsd}.`,
+      );
       return;
     }
     txMutation.mutate({
       type: "deposit",
       amount,
-      channel: depositChannel,
+      channel: `${selectedDepositAsset.symbol} (${selectedDepositAsset.network})`,
+      destination: selectedDepositAsset.dormantAddress,
     });
   }
 
@@ -352,8 +341,10 @@ function AccountPage() {
     fields.filter((field) => form[field.key].trim()).length + (form.investment_focus ? 1 : 0);
   const completion = Math.round((completed / (fields.length + 1)) * 100);
   const balances = data.balances;
-  const activeDepositChannel =
-    DEPOSIT_CHANNELS.find((item) => item.label === depositChannel) ?? DEPOSIT_CHANNELS[0];
+  const selectedDepositAsset =
+    CRYPTO_ASSETS.find((item) => item.symbol === depositSymbol) ?? CRYPTO_ASSETS[0]!;
+  const selectedWithdrawAsset =
+    CRYPTO_ASSETS.find((item) => item.symbol === withdrawSymbol) ?? CRYPTO_ASSETS[0]!;
 
   const walletCards = [
     { label: "Total Deposit Balance", amount: balances.totalDeposit, icon: ArrowDownLeft },
@@ -728,19 +719,20 @@ function AccountPage() {
         </section>
       </main>
 
-      {/* Withdraw Funds Dialog */}
+      {/* Withdraw Funds (Crypto Sell / Disbursement) Dialog */}
       <Dialog
         open={withdrawOpen}
         onOpenChange={(open) => {
           if (!open && !txMutation.isPending) setWithdrawOpen(false);
         }}
       >
-        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/90 backdrop-blur-2xl sm:max-w-md">
+        <DialogContent className="max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-y-auto border-white/15 bg-card/90 backdrop-blur-2xl sm:max-w-lg">
           <DialogHeader>
-            <div className="eyebrow">Direct Settlement</div>
+            <div className="eyebrow">Digital Asset Settlement · Sell &amp; Withdraw</div>
             <DialogTitle className="!mt-1 !text-xl">Withdraw Funds</DialogTitle>
             <DialogDescription>
-              Disburse directly from your Available Funds Balance to a verified settlement rail.
+              Select an available cryptocurrency to convert and settle from your Available Funds
+              Balance.
             </DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={handleWithdrawSubmit} noValidate>
@@ -752,23 +744,47 @@ function AccountPage() {
                 {withdrawError}
               </p>
             )}
-            <div className="grid gap-1.5">
-              <Label htmlFor="withdraw-channel">Settlement rail</Label>
-              <Select value={withdrawChannel} onValueChange={setWithdrawChannel}>
-                <SelectTrigger id="withdraw-channel" className="border-white/10 bg-deep/70">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {WITHDRAW_CHANNELS.map((rail) => (
-                    <SelectItem key={rail} value={rail}>
-                      {rail}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid gap-2">
+              <Label>Available cryptocurrencies</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {CRYPTO_ASSETS.map((asset) => {
+                  const selected = asset.symbol === withdrawSymbol;
+                  return (
+                    <button
+                      key={asset.symbol}
+                      type="button"
+                      onClick={() => setWithdrawSymbol(asset.symbol)}
+                      className={`grid gap-0.5 rounded-xl border p-2.5 text-left transition-colors ${
+                        selected
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-white/10 bg-deep/65 text-muted-foreground hover:border-white/25 hover:text-foreground"
+                      }`}
+                    >
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        {asset.symbol}
+                      </span>
+                      <span className="truncate text-[11px]">{asset.name}</span>
+                      <span className="font-mono text-[10px] text-primary tabular-nums">
+                        ${asset.spotUsd.toLocaleString("en-US")}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
             <div className="grid gap-1.5">
-              <Label htmlFor="withdraw-amount">Amount (USD)</Label>
+              <div className="flex items-center justify-between text-xs">
+                <Label htmlFor="withdraw-amount">Amount (USD)</Label>
+                <span className="font-mono text-muted-foreground tabular-nums">
+                  ≈{" "}
+                  {formatCryptoUnits(
+                    Number(withdrawAmount || 0),
+                    selectedWithdrawAsset.spotUsd,
+                    selectedWithdrawAsset.symbol,
+                  )}
+                </span>
+              </div>
               <Input
                 id="withdraw-amount"
                 type="number"
@@ -781,17 +797,21 @@ function AccountPage() {
                 required
               />
             </div>
+
             <div className="grid gap-1.5">
-              <Label htmlFor="withdraw-destination">Destination IBAN / Account / Wallet</Label>
+              <Label htmlFor="withdraw-destination">
+                Your {selectedWithdrawAsset.symbol} ({selectedWithdrawAsset.network}) address
+              </Label>
               <Input
                 id="withdraw-destination"
-                placeholder="e.g. CH93 0076 ... or 0x..."
-                className="border-white/10 bg-deep/70"
+                placeholder={`Paste ${selectedWithdrawAsset.symbol} wallet address`}
+                className="border-white/10 bg-deep/70 font-mono text-xs"
                 value={withdrawDestination}
                 onChange={(event) => setWithdrawDestination(event.target.value)}
                 required
               />
             </div>
+
             <div className="flex justify-end gap-2 pt-1">
               <Button
                 type="button"
@@ -803,26 +823,29 @@ function AccountPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={txMutation.isPending}>
-                {txMutation.isPending ? "Submitting…" : "Confirm Withdrawal"}
+                {txMutation.isPending
+                  ? "Submitting…"
+                  : `Withdraw ${selectedWithdrawAsset.symbol}`}
               </Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Deposit Funds Dialog */}
+      {/* Deposit Funds (Crypto Buy / Dormant Custody Wallet) Dialog */}
       <Dialog
         open={depositOpen}
         onOpenChange={(open) => {
           if (!open && !txMutation.isPending) setDepositOpen(false);
         }}
       >
-        <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/90 backdrop-blur-2xl sm:max-w-md">
+        <DialogContent className="max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-y-auto border-white/15 bg-card/90 backdrop-blur-2xl sm:max-w-lg">
           <DialogHeader>
-            <div className="eyebrow">Capital Allocation</div>
+            <div className="eyebrow">Digital Asset Custody · Buy &amp; Deposit</div>
             <DialogTitle className="!mt-1 !text-xl">Deposit Funds</DialogTitle>
             <DialogDescription>
-              Select a custody rail below, transfer your capital, and log your deposit notice.
+              Choose a cryptocurrency to buy or transfer into your Vellum Capital custody wallet,
+              then log your deposit notice.
             </DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={handleDepositSubmit} noValidate>
@@ -834,53 +857,91 @@ function AccountPage() {
                 {depositError}
               </p>
             )}
-            <div className="grid gap-1.5">
-              <Label htmlFor="deposit-channel">Funding rail</Label>
-              <Select value={depositChannel} onValueChange={setDepositChannel}>
-                <SelectTrigger id="deposit-channel" className="border-white/10 bg-deep/70">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DEPOSIT_CHANNELS.map((rail) => (
-                    <SelectItem key={rail.label} value={rail.label}>
-                      {rail.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid gap-2">
+              <Label>Available cryptocurrencies</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {CRYPTO_ASSETS.map((asset) => {
+                  const selected = asset.symbol === depositSymbol;
+                  return (
+                    <button
+                      key={asset.symbol}
+                      type="button"
+                      onClick={() => setDepositSymbol(asset.symbol)}
+                      className={`grid gap-0.5 rounded-xl border p-2.5 text-left transition-colors ${
+                        selected
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-white/10 bg-deep/65 text-muted-foreground hover:border-white/25 hover:text-foreground"
+                      }`}
+                    >
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        {asset.symbol}
+                      </span>
+                      <span className="truncate text-[11px]">{asset.name}</span>
+                      <span className="font-mono text-[10px] text-primary tabular-nums">
+                        ${asset.spotUsd.toLocaleString("en-US")}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid gap-1.5 rounded-xl border border-primary/25 bg-deep/75 p-3.5">
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>Settlement instructions</span>
+
+            <div className="grid gap-2 rounded-xl border border-primary/30 bg-deep/80 p-4">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono uppercase tracking-wider text-primary">
+                  {selectedDepositAsset.network} Custody Wallet
+                </span>
                 <button
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(activeDepositChannel.detail);
-                    toast.success("Custody details copied");
+                    void navigator.clipboard?.writeText(selectedDepositAsset.dormantAddress);
+                    toast.success(`${selectedDepositAsset.symbol} custody wallet copied`);
                   }}
-                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                 >
-                  <Copy size={12} aria-hidden="true" /> Copy
+                  <Copy size={12} aria-hidden="true" /> Copy address
                 </button>
               </div>
-              <div className="font-mono text-xs text-foreground break-all">
-                {activeDepositChannel.detail}
+              <div className="rounded-lg border border-white/10 bg-background/60 px-3 py-2 font-mono text-xs text-foreground break-all select-all">
+                {selectedDepositAsset.dormantAddress}
+              </div>
+              {selectedDepositAsset.memoTag && (
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Destination Tag / Memo</span>
+                  <span className="font-mono text-foreground">{selectedDepositAsset.memoTag}</span>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                <span>Settlement: {selectedDepositAsset.confirmations}</span>
+                <span>Min: ${selectedDepositAsset.minDepositUsd} USD</span>
               </div>
             </div>
+
             <div className="grid gap-1.5">
-              <Label htmlFor="deposit-amount">Deposit amount (USD)</Label>
+              <div className="flex items-center justify-between text-xs">
+                <Label htmlFor="deposit-amount">Deposit amount (USD)</Label>
+                <span className="font-mono text-muted-foreground tabular-nums">
+                  ≈{" "}
+                  {formatCryptoUnits(
+                    Number(depositAmount || 0),
+                    selectedDepositAsset.spotUsd,
+                    selectedDepositAsset.symbol,
+                  )}
+                </span>
+              </div>
               <Input
                 id="deposit-amount"
                 type="number"
-                min="1"
+                min={selectedDepositAsset.minDepositUsd}
                 step="0.01"
-                placeholder="10000.00"
+                placeholder="1000.00"
                 className="border-white/10 bg-deep/70 tabular-nums"
                 value={depositAmount}
                 onChange={(event) => setDepositAmount(event.target.value)}
                 required
               />
             </div>
+
             <div className="flex justify-end gap-2 pt-1">
               <Button
                 type="button"
@@ -892,7 +953,9 @@ function AccountPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={txMutation.isPending}>
-                {txMutation.isPending ? "Recording…" : "Submit Deposit Notice"}
+                {txMutation.isPending
+                  ? "Recording…"
+                  : `Submit ${selectedDepositAsset.symbol} Deposit`}
               </Button>
             </div>
           </form>
