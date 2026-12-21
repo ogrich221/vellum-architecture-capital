@@ -6,6 +6,8 @@ import { useSessionUser } from "@/lib/session-context";
 import { accountDestination, MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
 import { BrandLink } from "@/components/AppHeader";
 import { GoogleButton } from "@/components/GoogleButton";
+import { HistoryNav } from "@/components/HistoryNav";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -100,6 +102,7 @@ function AuthPage() {
         if (failure) setError(friendlyError(failure.message));
         else if (!data.session) setSent("confirm");
       } else {
+        if (!email.trim()) return setError("Enter your email address.");
         const { error: failure } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/reset-password`,
         });
@@ -141,7 +144,10 @@ function AuthPage() {
       </aside>
 
       <main className="flex flex-col items-center justify-center gap-8 px-5 py-10">
-        <div className="lg:hidden"><BrandLink /></div>
+        <div className="flex w-full max-w-md items-center justify-between gap-4">
+          <div className="lg:hidden"><BrandLink /></div>
+          <div className="ml-auto"><HistoryNav fallbackTo="/" /></div>
+        </div>
         <div className="grid w-full max-w-md gap-6 rounded-xl border border-border bg-card p-6 shadow-(--shadow-panel) sm:p-8">
           {sent ? (
             <div className="grid justify-items-center gap-4 py-4 text-center">
@@ -197,9 +203,8 @@ function AuthPage() {
                         <button type="button" className="text-xs text-primary hover:underline" onClick={() => switchMode("forgot")}>Forgot password?</button>
                       )}
                     </div>
-                    <Input
+                    <PasswordInput
                       id="password"
-                      type="password"
                       autoComplete={mode === "signin" ? "current-password" : "new-password"}
                       required
                       minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}

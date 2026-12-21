@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSessionUser } from "@/lib/session-context";
 import { MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
 import { BrandLink } from "@/components/AppHeader";
+import { HistoryNav } from "@/components/HistoryNav";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/reset-password")({
@@ -45,7 +47,10 @@ function ResetPasswordPage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-8 px-5 py-10">
-      <BrandLink />
+      <div className="flex w-full max-w-md items-center justify-between gap-4">
+        <BrandLink />
+        <HistoryNav fallbackTo="/auth" />
+      </div>
       <div className="grid w-full max-w-md gap-6 rounded-xl border border-border bg-card p-6 sm:p-8">
         <h1 className="text-2xl">Choose a new password</h1>
         {user === undefined ? (
@@ -59,17 +64,20 @@ function ResetPasswordPage() {
           <form className="grid gap-4" onSubmit={handleSubmit}>
             <div className="grid gap-2">
               <Label htmlFor="new-password">New password</Label>
-              <Input id="new-password" type="password" autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+              <PasswordInput id="new-password" autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="confirm-password">Confirm new password</Label>
-              <Input id="confirm-password" type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+              <PasswordInput id="confirm-password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} />
             </div>
             {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
             <Button type="submit" className="h-11" disabled={busy}>{busy ? "Saving…" : "Save new password"}</Button>
           </form>
         )}
       </div>
+      <Link to="/auth" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft size={15} aria-hidden="true" /> Back to sign in
+      </Link>
     </main>
   );
 }

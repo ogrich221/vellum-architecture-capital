@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { HistoryNav } from "@/components/HistoryNav";
 
 export function BrandLink() {
   return (
@@ -35,9 +36,12 @@ export function AppHeader({ isAdmin }: { isAdmin: boolean }) {
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <div className="flex h-[72px] items-center justify-between gap-4">
           <BrandLink />
-          <Button variant="outline" size="sm" className="bg-transparent" onClick={handleSignOut}>
-            <LogOut aria-hidden="true" /> Sign out
-          </Button>
+          <div className="flex items-center gap-2">
+            <HistoryNav fallbackTo="/" />
+            <Button variant="outline" size="sm" className="bg-transparent" onClick={handleSignOut}>
+              <LogOut aria-hidden="true" /> Sign out
+            </Button>
+          </div>
         </div>
         <nav aria-label="Account navigation" className="flex gap-6">
           <Link to="/account" className={tabClass}>My profile</Link>

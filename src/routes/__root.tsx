@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SessionProvider } from "../lib/session-context";
 import { Toaster } from "../components/ui/sonner";
+import { BrandLoadingScreen } from "../components/BrandLoadingScreen";
 
 function NotFoundComponent() {
   return (
@@ -127,6 +128,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <SessionProvider>
+        <BrandLoadingScreen />
         <Outlet />
       </SessionProvider>
       <Toaster theme="dark" position="top-center" />
