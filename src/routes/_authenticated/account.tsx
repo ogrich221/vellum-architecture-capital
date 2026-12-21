@@ -4,21 +4,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   ArrowUpRight,
-  Briefcase,
   Camera,
   Check,
-  Compass,
   Lock,
   Mail,
-  MapPin,
-  Pencil,
-  Phone,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   UserRound,
   Wallet,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,11 +27,21 @@ import {
 import { updateMyProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { BalanceDisplay } from "@/components/BalanceDisplay";
+import { MarketUpdateCard } from "@/components/MarketUpdateCard";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const contact = "contactsupport@charteredplatinumcargo.click";
 
@@ -146,7 +151,7 @@ function AccountPage() {
 
   const [avatarUrl, setAvatarUrl] = useState<string>(data.avatarUrl ?? "");
   const [avatarBusy, setAvatarBusy] = useState(false);
-  const [editingDetails, setEditingDetails] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
   const [form, setForm] = useState<ProfileInput>({
     full_name: profile?.full_name ?? "",
     phone: profile?.phone ?? "",
@@ -162,7 +167,6 @@ function AccountPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["account"] });
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
-      setEditingDetails(false);
       toast.success("Personal details saved");
     },
     onError: () => toast.error("Your profile could not be saved. Please try again."),
@@ -231,7 +235,6 @@ function AccountPage() {
   const completed =
     fields.filter((field) => form[field.key].trim()).length + (form.investment_focus ? 1 : 0);
   const completion = Math.round((completed / (fields.length + 1)) * 100);
-  const locationText = [form.city, form.country].filter(Boolean).join(", ");
 
   return (
     <div className="min-h-screen bg-[radial-gradient(900px_420px_at_85%_-10%,oklch(0.78_0.15_158/0.11),transparent_70%),radial-gradient(700px_380px_at_8%_20%,oklch(0.6_0.118_184.7/0.08),transparent_65%)]">
@@ -246,60 +249,60 @@ function AccountPage() {
           </p>
         )}
 
-        {/* Top row: Account Identity + Masked Balance (left) and Personal Details Dashboard (top-right corner) */}
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.25fr)]">
-          <section className="grid gap-6 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="relative">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={form.full_name || "Client profile picture"}
-                      className="size-18 rounded-full border border-white/15 object-cover shadow-md"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="flex size-18 items-center justify-center rounded-full border border-primary/30 bg-primary/15 font-display text-xl font-semibold text-primary"
-                    >
-                      {initialsOf(form.full_name, email)}
-                    </span>
-                  )}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    aria-label="Upload profile picture"
-                    onChange={handleAvatarChange}
+        {/* Executive Account Header + Masked Balance */}
+        <section className="grid gap-6 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+            <div className="flex items-center gap-4">
+              <div className="relative">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={form.full_name || "Client profile picture"}
+                    className="size-18 rounded-full border border-white/15 object-cover shadow-md"
                   />
-                  <button
-                    type="button"
-                    disabled={avatarBusy}
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label="Edit profile picture"
-                    title="Edit profile picture"
-                    className="absolute -right-1 -bottom-1 inline-flex size-7 items-center justify-center rounded-full border border-white/20 bg-card text-foreground shadow-sm transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-18 items-center justify-center rounded-full border border-primary/30 bg-primary/15 font-display text-xl font-semibold text-primary"
                   >
-                    <Camera size={13} aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="grid min-w-0 gap-1">
-                  <div className="eyebrow">Client Account</div>
-                  <h1 className="truncate text-2xl">
-                    {form.full_name || "Welcome to Vellum Capital"}
-                  </h1>
-                  <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-                    <Mail size={14} className="shrink-0 text-primary" aria-hidden="true" />
-                    <span className="truncate">{email}</span>
-                  </p>
-                </div>
+                    {initialsOf(form.full_name, email)}
+                  </span>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  aria-label="Upload profile picture"
+                  onChange={handleAvatarChange}
+                />
+                <button
+                  type="button"
+                  disabled={avatarBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Edit profile picture"
+                  title="Edit profile picture"
+                  className="absolute -right-1 -bottom-1 inline-flex size-7 items-center justify-center rounded-full border border-white/20 bg-card text-foreground shadow-sm transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+                >
+                  <Camera size={13} aria-hidden="true" />
+                </button>
               </div>
 
+              <div className="grid min-w-0 gap-1">
+                <div className="eyebrow">Client Portfolio</div>
+                <h1 className="truncate text-2xl sm:text-3xl">
+                  {form.full_name || "Welcome to Vellum Capital"}
+                </h1>
+                <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                  <Mail size={14} className="shrink-0 text-primary" aria-hidden="true" />
+                  <span className="truncate">{email}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
+                className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
                   suspended
                     ? "border-destructive/40 bg-destructive/10 text-destructive"
                     : "border-primary/40 bg-primary/10 text-primary"
@@ -312,261 +315,217 @@ function AccountPage() {
                 )}
                 {suspended ? "Suspended" : "Verified"}
               </span>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={avatarBusy}
-                onClick={() => fileInputRef.current?.click()}
-                className="border-white/15 bg-white/[0.04] text-xs hover:bg-white/[0.09]"
-              >
-                <Camera size={13} aria-hidden="true" />
-                {avatarBusy ? "Updating…" : avatarUrl ? "Change photo" : "Upload photo"}
-              </Button>
-              {avatarUrl && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={avatarBusy}
-                  onClick={handleAvatarRemove}
-                  className="text-xs text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2 size={13} aria-hidden="true" />
-                  Remove
-                </Button>
-              )}
-            </div>
-
-            <div className="grid gap-3 rounded-xl border border-primary/25 bg-deep/70 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">
-                  <Wallet size={14} className="text-primary" aria-hidden="true" />
-                  Available balance
-                </span>
-                <span className="font-mono text-[11px] text-muted-foreground">USD</span>
-              </div>
-              <BalanceDisplay amount={data.availableBalance ?? 0} />
-              <p className="text-xs text-muted-foreground">
-                Protected balance · Click the eye icon to reveal or mask
-              </p>
-            </div>
-          </section>
-
-          {/* Top-right corner: Compact Personal Details Dashboard */}
-          <section
-            aria-label="Personal details dashboard"
-            className="grid gap-5 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-              <div>
-                <div className="eyebrow">Personal Details</div>
-                <h2 className="!mt-1 text-xl">Profile overview</h2>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant={editingDetails ? "ghost" : "outline"}
-                onClick={() => {
-                  setErrors({});
-                  setEditingDetails((prev) => !prev);
-                }}
-                className={
-                  editingDetails
-                    ? "text-muted-foreground"
-                    : "border-white/15 bg-white/[0.04] hover:bg-white/[0.1]"
-                }
-              >
-                {editingDetails ? (
-                  <>
-                    <X size={14} aria-hidden="true" /> Cancel
-                  </>
-                ) : (
-                  <>
-                    <Pencil size={14} aria-hidden="true" /> Edit details
-                  </>
-                )}
-              </Button>
-            </div>
-
-            {editingDetails ? (
-              <form onSubmit={handleSubmit} className="grid gap-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {fields.map((field) => (
-                    <div
-                      key={field.key}
-                      className={`grid gap-1.5 ${field.key === "full_name" ? "sm:col-span-2" : ""}`}
-                    >
-                      <Label htmlFor={field.key}>{field.label}</Label>
-                      <Input
-                        id={field.key}
-                        autoComplete={field.autoComplete}
-                        value={form[field.key]}
-                        className="border-white/10 bg-deep/70"
-                        aria-invalid={errors[field.key] ? true : undefined}
-                        aria-describedby={errors[field.key] ? `${field.key}-error` : undefined}
-                        onChange={(event) =>
-                          setForm((previous) => ({ ...previous, [field.key]: event.target.value }))
-                        }
-                      />
-                      {errors[field.key] && (
-                        <p id={`${field.key}-error`} className="text-xs text-destructive">
-                          {errors[field.key]}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="investment_focus">Area of interest</Label>
-                    <Select
-                      value={form.investment_focus}
-                      onValueChange={(value) =>
-                        setForm((previous) => ({ ...previous, investment_focus: value }))
-                      }
-                    >
-                      <SelectTrigger id="investment_focus" className="border-white/10 bg-deep/70">
-                        <SelectValue placeholder="Choose an area" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {INVESTMENT_FOCUS_OPTIONS.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="account-email">Email address</Label>
-                    <Input
-                      id="account-email"
-                      value={email}
-                      readOnly
-                      disabled
-                      className="border-white/10 bg-deep/40"
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center justify-end gap-2 pt-1">
+              {/* Hidden Dashboard for Personal Details & Security Details */}
+              <Sheet open={vaultOpen} onOpenChange={setVaultOpen}>
+                <SheetTrigger asChild>
                   <Button
                     type="button"
-                    variant="ghost"
-                    onClick={() => setEditingDetails(false)}
-                    disabled={mutation.isPending}
+                    variant="outline"
+                    size="sm"
+                    className="border-white/15 bg-white/[0.05] backdrop-blur-sm hover:border-primary/45 hover:bg-white/[0.1]"
                   >
-                    Cancel
+                    <SlidersHorizontal size={14} aria-hidden="true" />
+                    Personal &amp; Security
                   </Button>
-                  <Button type="submit" disabled={mutation.isPending}>
-                    <Check size={15} aria-hidden="true" />
-                    {mutation.isPending ? "Saving…" : "Save changes"}
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <div className="grid gap-4">
-                <dl className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-white/10 bg-deep/60 p-3.5">
-                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <UserRound size={13} className="text-primary" aria-hidden="true" />
-                      Full name
-                    </dt>
-                    <dd className="mt-1 truncate text-sm font-medium">
-                      {form.full_name || "Not set"}
-                    </dd>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-deep/60 p-3.5">
-                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Phone size={13} className="text-primary" aria-hidden="true" />
-                      Phone number
-                    </dt>
-                    <dd className="mt-1 truncate text-sm font-medium">
-                      {form.phone || "Not set"}
-                    </dd>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-deep/60 p-3.5">
-                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MapPin size={13} className="text-primary" aria-hidden="true" />
-                      Location
-                    </dt>
-                    <dd className="mt-1 truncate text-sm font-medium">
-                      {locationText || "Not set"}
-                    </dd>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-deep/60 p-3.5">
-                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Briefcase size={13} className="text-primary" aria-hidden="true" />
-                      Occupation
-                    </dt>
-                    <dd className="mt-1 truncate text-sm font-medium">
-                      {form.occupation || "Not set"}
-                    </dd>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-deep/60 p-3.5 sm:col-span-2">
-                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Compass size={13} className="text-primary" aria-hidden="true" />
-                      Mandate focus
-                    </dt>
-                    <dd className="mt-1 truncate text-sm font-medium">
-                      {form.investment_focus || "Not selected"}
-                    </dd>
-                  </div>
-                </dl>
+                </SheetTrigger>
+                <SheetContent
+                  side="right"
+                  className="w-full overflow-y-auto border-white/15 bg-card/95 backdrop-blur-2xl sm:max-w-lg"
+                >
+                  <SheetHeader className="border-b border-white/10 pb-4 text-left">
+                    <div className="eyebrow">Account Vault</div>
+                    <SheetTitle className="font-display text-2xl">
+                      Personal &amp; Security Dashboard
+                    </SheetTitle>
+                    <SheetDescription>
+                      Manage your private client details, profile photo, and security credentials.
+                    </SheetDescription>
+                  </SheetHeader>
 
-                <div className="grid gap-2 rounded-xl border border-white/10 bg-deep/45 px-4 py-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Profile completeness</span>
-                    <span className="font-mono font-medium text-primary tabular-nums">
-                      {completion}%
-                    </span>
-                  </div>
-                  <div
-                    className="h-1.5 overflow-hidden rounded-full bg-muted"
-                    role="progressbar"
-                    aria-label="Profile completion"
-                    aria-valuenow={completion}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                  >
-                    <div
-                      className="h-full rounded-full bg-primary transition-all duration-300"
-                      style={{ width: `${completion}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
+                  <Tabs defaultValue="personal" className="mt-5">
+                    <TabsList className="grid w-full grid-cols-2 bg-deep/75">
+                      <TabsTrigger value="personal" className="gap-1.5">
+                        <UserRound size={14} aria-hidden="true" />
+                        Personal Details
+                      </TabsTrigger>
+                      <TabsTrigger value="security" className="gap-1.5">
+                        <Lock size={14} aria-hidden="true" />
+                        Security
+                      </TabsTrigger>
+                    </TabsList>
 
-        {/* Bottom row: Security & Advisor Desk */}
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <PasswordCard />
-          <section className="grid gap-4 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
-            <div className="grid gap-1">
-              <div className="eyebrow">Client Desk</div>
-              <h3 className="text-lg">Speak with our team</h3>
-              <p className="text-sm text-muted-foreground">
-                Questions about your mandate, settlement schedule, or account settings? Our
-                advisory desk responds directly by email.
-              </p>
+                    <TabsContent value="personal" className="mt-5 grid gap-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-deep/60 p-4">
+                        <div className="text-sm">
+                          <div className="font-medium text-foreground">Profile photo</div>
+                          <div className="text-xs text-muted-foreground">
+                            JPG or PNG, cropped automatically
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={avatarBusy}
+                            onClick={() => fileInputRef.current?.click()}
+                            className="border-white/15 bg-white/[0.04] text-xs"
+                          >
+                            <Camera size={13} aria-hidden="true" />
+                            {avatarBusy ? "Updating…" : avatarUrl ? "Change" : "Upload"}
+                          </Button>
+                          {avatarUrl && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={avatarBusy}
+                              onClick={handleAvatarRemove}
+                              className="text-xs text-muted-foreground hover:text-destructive"
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                              Remove
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid gap-2 rounded-xl border border-white/10 bg-deep/45 px-4 py-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Profile completeness</span>
+                          <span className="font-mono font-medium text-primary tabular-nums">
+                            {completion}%
+                          </span>
+                        </div>
+                        <div
+                          className="h-1.5 overflow-hidden rounded-full bg-muted"
+                          role="progressbar"
+                          aria-label="Profile completion"
+                          aria-valuenow={completion}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div
+                            className="h-full rounded-full bg-primary transition-all duration-300"
+                            style={{ width: `${completion}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <form onSubmit={handleSubmit} className="grid gap-4">
+                        {fields.map((field) => (
+                          <div key={field.key} className="grid gap-1.5">
+                            <Label htmlFor={field.key}>{field.label}</Label>
+                            <Input
+                              id={field.key}
+                              autoComplete={field.autoComplete}
+                              value={form[field.key]}
+                              className="border-white/10 bg-deep/70"
+                              aria-invalid={errors[field.key] ? true : undefined}
+                              aria-describedby={errors[field.key] ? `${field.key}-error` : undefined}
+                              onChange={(event) =>
+                                setForm((previous) => ({
+                                  ...previous,
+                                  [field.key]: event.target.value,
+                                }))
+                              }
+                            />
+                            {errors[field.key] && (
+                              <p id={`${field.key}-error`} className="text-xs text-destructive">
+                                {errors[field.key]}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                        <div className="grid gap-1.5">
+                          <Label htmlFor="investment_focus">Area of interest</Label>
+                          <Select
+                            value={form.investment_focus}
+                            onValueChange={(value) =>
+                              setForm((previous) => ({ ...previous, investment_focus: value }))
+                            }
+                          >
+                            <SelectTrigger
+                              id="investment_focus"
+                              className="border-white/10 bg-deep/70"
+                            >
+                              <SelectValue placeholder="Choose an area" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {INVESTMENT_FOCUS_OPTIONS.map((option) => (
+                                <SelectItem key={option} value={option}>
+                                  {option}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid gap-1.5">
+                          <Label htmlFor="account-email">Email address</Label>
+                          <Input
+                            id="account-email"
+                            value={email}
+                            readOnly
+                            disabled
+                            className="border-white/10 bg-deep/40"
+                          />
+                        </div>
+                        <Button type="submit" disabled={mutation.isPending} className="mt-1">
+                          <Check size={15} aria-hidden="true" />
+                          {mutation.isPending ? "Saving…" : "Save personal details"}
+                        </Button>
+                      </form>
+                    </TabsContent>
+
+                    <TabsContent value="security" className="mt-5">
+                      <PasswordCard />
+                    </TabsContent>
+                  </Tabs>
+                </SheetContent>
+              </Sheet>
             </div>
-            <div className="rounded-xl border border-white/10 bg-deep/55 px-4 py-3 font-mono text-xs text-muted-foreground">
-              {contact}
+          </div>
+
+          {/* Available Balance */}
+          <div className="grid gap-3 rounded-xl border border-primary/25 bg-deep/70 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                <Wallet size={14} className="text-primary" aria-hidden="true" />
+                Available balance
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground">USD</span>
             </div>
-            <Button
-              asChild
-              variant="outline"
-              className="w-fit border-white/15 bg-white/[0.04] hover:bg-white/[0.1]"
-            >
-              <a href={`mailto:${contact}?subject=${encodeURIComponent("Client enquiry")}`}>
-                Email an advisor <ArrowUpRight aria-hidden="true" />
-              </a>
-            </Button>
-          </section>
-        </div>
+            <BalanceDisplay amount={data.availableBalance ?? 0} />
+            <p className="text-xs text-muted-foreground">
+              Protected balance · Click the eye icon to reveal or mask
+            </p>
+          </div>
+        </section>
+
+        {/* Current Market Update right beneath user balance */}
+        <MarketUpdateCard />
+
+        {/* Advisory Contact */}
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
+          <div className="grid gap-1">
+            <div className="eyebrow">Client Desk</div>
+            <h3 className="text-lg">Speak with our advisory team</h3>
+            <p className="text-sm text-muted-foreground">
+              Direct inquiries regarding your mandate or settlement schedule:{" "}
+              <span className="font-mono text-xs text-foreground">{contact}</span>
+            </p>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/15 bg-white/[0.04] hover:bg-white/[0.1]"
+          >
+            <a href={`mailto:${contact}?subject=${encodeURIComponent("Client enquiry")}`}>
+              Email an advisor <ArrowUpRight aria-hidden="true" />
+            </a>
+          </Button>
+        </section>
       </main>
     </div>
   );
@@ -598,21 +557,20 @@ function PasswordCard() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="grid gap-4 rounded-2xl border border-white/10 bg-card/60 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl"
+      className="grid gap-4 rounded-xl border border-white/10 bg-deep/60 p-5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="grid gap-1">
-          <div className="eyebrow">Security</div>
-          <h3 className="text-lg">Change password</h3>
-        </div>
-        <Lock size={17} className="text-primary" aria-hidden="true" />
+      <div className="grid gap-1">
+        <h3 className="text-base font-medium">Change password</h3>
+        <p className="text-xs text-muted-foreground">
+          Update your portal sign-in password. Use at least {MIN_PASSWORD_LENGTH} characters.
+        </p>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="current-password">Current password</Label>
         <PasswordInput
           id="current-password"
           autoComplete="current-password"
-          className="border-white/10 bg-deep/70"
+          className="border-white/10 bg-background/70"
           required
           value={current}
           onChange={(event) => setCurrent(event.target.value)}
@@ -623,7 +581,7 @@ function PasswordCard() {
         <PasswordInput
           id="next-password"
           autoComplete="new-password"
-          className="border-white/10 bg-deep/70"
+          className="border-white/10 bg-background/70"
           required
           value={next}
           onChange={(event) => setNext(event.target.value)}

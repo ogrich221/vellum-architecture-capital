@@ -4,6 +4,7 @@ import { PasswordInput } from "@/components/PasswordInput";
 import { BrandLoadingScreen } from "@/components/BrandLoadingScreen";
 import { AppHeader } from "@/components/AppHeader";
 import { BalanceDisplay } from "@/components/BalanceDisplay";
+import { MarketUpdateCard } from "@/components/MarketUpdateCard";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
@@ -89,5 +90,17 @@ describe("BalanceDisplay", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Hide balance" }));
     expect(screen.getByText("$••••••")).toBeInTheDocument();
+  });
+});
+
+describe("MarketUpdateCard", () => {
+  it("renders the current market update benchmarks and institutional desk note", () => {
+    render(<MarketUpdateCard />);
+
+    expect(screen.getByText(/Current Market Update/i)).toBeInTheDocument();
+    expect(screen.getByText("Global market snapshot")).toBeInTheDocument();
+    expect(screen.getByText("S&P 500 Index")).toBeInTheDocument();
+    expect(screen.getByText("Gold Spot (USD)")).toBeInTheDocument();
+    expect(screen.getByText(/Institutional desk note:/i)).toBeInTheDocument();
   });
 });
