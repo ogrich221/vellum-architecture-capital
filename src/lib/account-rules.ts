@@ -28,6 +28,10 @@ export type ProfileInput = z.infer<typeof profileSchema>;
 
 export const MIN_PASSWORD_LENGTH = 8;
 
+export function accountDestination(isAdmin: boolean): "/admin" | "/account" {
+  return isAdmin ? "/admin" : "/account";
+}
+
 export type ManageDecision = { allowed: true } | { allowed: false; reason: string };
 
 /** An admin may suspend or remove client accounts, but never their own or another admin's. */

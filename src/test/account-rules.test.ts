@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { canManageAccount, cleanSearchTerm, profileSchema } from "@/lib/account-rules";
+import { accountDestination, canManageAccount, cleanSearchTerm, profileSchema } from "@/lib/account-rules";
+
+describe("Signed-in destination", () => {
+  it("opens the separate admin dashboard for an administrator", () => {
+    expect(accountDestination(true)).toBe("/admin");
+  });
+  it("keeps clients on their own profile page", () => {
+    expect(accountDestination(false)).toBe("/account");
+  });
+});
 
 describe("Admin account management rules", () => {
   it("lets an admin suspend or remove a client account", () => {

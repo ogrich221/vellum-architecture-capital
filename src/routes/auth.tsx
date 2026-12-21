@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, MailCheck, ShieldCheck, UserRound, MessagesSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSessionUser } from "@/lib/session-context";
-import { MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
+import { accountDestination, MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
 import { BrandLink } from "@/components/AppHeader";
 import { GoogleButton } from "@/components/GoogleButton";
 import { Button } from "@/components/ui/button";
@@ -58,9 +58,21 @@ function AuthPage() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState<"" | "confirm" | "reset">("");
 
-  // A signed-in visitor (including one returning from Google) goes straight to their account.
+  // Resolve the stored role before choosing the signed-in destination, including Google returns.
   useEffect(() => {
-    if (user) void navigate({ to: "/account", replace: true });
+    if (!user) return;
+    let cancelled = false;
+    async function openAccount() {
+      const { data, error: failure } = await supabase.rpc("has_role", { _user_id: user!.id, _role: "admin" });
+      if (cancelled) return;
+      if (failure) {
+        setError("Could not verify your account access. Please refresh and try again.");
+        return;
+      }
+      await navigate({ to: accountDestination(data === true), replace: true });
+    }
+    void openAccount();
+    return () => { cancelled = true; };
   }, [user, navigate]);
 
   function switchMode(next: Mode) {

@@ -41,7 +41,7 @@ export function AppHeader({ isAdmin }: { isAdmin: boolean }) {
         </div>
         <nav aria-label="Account navigation" className="flex gap-6">
           <Link to="/account" className={tabClass}>My profile</Link>
-          {isAdmin && <Link to="/admin" className={tabClass}>Client accounts</Link>}
+          {isAdmin && <Link to="/admin" className={tabClass}>Admin dashboard</Link>}
         </nav>
       </div>
     </header>
