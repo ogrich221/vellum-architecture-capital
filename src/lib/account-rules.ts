@@ -58,3 +58,26 @@ export function cleanSearchTerm(value: string): string {
 }
 
 export const CLIENTS_PAGE_SIZE = 10;
+
+export function parseAvailableBalance(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return 0;
+  return Math.round(value * 100) / 100;
+}
+
+export type BalanceResult = { ok: true; balance: number } | { ok: false; error: string };
+
+export function computeNextBalance(input: {
+  currentBalance: number;
+  operation: "increase" | "decrease";
+  amount: number;
+}): BalanceResult {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    return { ok: false, error: "Enter a positive amount greater than zero." };
+  }
+  const delta = input.operation === "increase" ? input.amount : -input.amount;
+  const next = Math.round((input.currentBalance + delta) * 100) / 100;
+  if (next < 0) {
+    return { ok: false, error: "Available balance cannot go below $0.00." };
+  }
+  return { ok: true, balance: next };
+}

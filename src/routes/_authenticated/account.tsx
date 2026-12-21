@@ -2,7 +2,7 @@ import { createFileRoute, redirect, type ErrorComponentProps } from "@tanstack/r
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { ArrowUpRight, CalendarDays, Mail, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Mail, ShieldAlert, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { accountQueryOptions } from "@/lib/account-queries";
@@ -113,6 +113,12 @@ function AccountPage() {
 
   const email = profile?.email || user.email;
   const suspended = profile?.status === "suspended";
+  const availableBalance = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(data.availableBalance ?? 0);
   const joined = profile ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(profile.created_at)) : "";
   const completed = fields.filter((field) => form[field.key].trim()).length + (form.investment_focus ? 1 : 0);
   const completion = Math.round((completed / (fields.length + 1)) * 100);
@@ -178,6 +184,16 @@ function AccountPage() {
           </form>
 
           <div className="grid gap-6">
+            <section className="grid gap-3 rounded-xl border border-primary/30 bg-card p-6">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-lg">Available balance</h3>
+                <Wallet size={18} className="text-primary" aria-hidden="true" />
+              </div>
+              <div className="font-display text-3xl font-medium tracking-tight tabular-nums text-foreground">
+                {availableBalance}
+              </div>
+              <p className="text-xs text-muted-foreground">USD · Managed by Vellum Capital administration</p>
+            </section>
             <section className="grid gap-4 rounded-xl border border-border bg-card p-6">
               <h3 className="text-lg">Profile completion</h3>
               <div className="grid gap-2">

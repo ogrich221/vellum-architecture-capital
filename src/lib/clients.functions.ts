@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CLIENTS_PAGE_SIZE, cleanSearchTerm, profileSchema } from "./account-rules";
-import { approveAccount, deleteAccount, getApprovalStatusMap, isAdmin, requireAdmin, setAccountStatus } from "./clients.server";
+import { CLIENTS_PAGE_SIZE, cleanSearchTerm, parseAvailableBalance, profileSchema } from "./account-rules";
+import { adjustAccountBalance, approveAccount, deleteAccount, getClientAuthMetaMap, isAdmin, requireAdmin, setAccountStatus } from "./clients.server";
 
 const PROFILE_COLUMNS =
   "id,email,full_name,phone,country,city,occupation,investment_focus,status,created_at,updated_at";
@@ -18,19 +18,22 @@ export interface ClientProfile {
   investment_focus: string;
   status: string;
   approval_status?: "pending" | "approved";
+  available_balance?: number;
   created_at: string;
   updated_at: string;
 }
 
 export const getMyAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ profile: ClientProfile | null; isAdmin: boolean }> => {
-    const [{ data, error }, admin] = await Promise.all([
+  .handler(async ({ context }): Promise<{ profile: ClientProfile | null; isAdmin: boolean; availableBalance: number }> => {
+    const [{ data, error }, admin, { data: authData }] = await Promise.all([
       context.supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", context.userId).maybeSingle(),
       isAdmin(context.supabase, context.userId),
+      context.supabase.auth.getUser(),
     ]);
     if (error) throw new Error("Your profile could not be loaded");
-    return { profile: data, isAdmin: admin };
+    const availableBalance = parseAvailableBalance(authData.user?.user_metadata?.["available_balance"]);
+    return { profile: data, isAdmin: admin, availableBalance };
   });
 
 export const updateMyProfile = createServerFn({ method: "POST" })
@@ -76,21 +79,25 @@ export const listClients = createServerFn({ method: "GET" })
 
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const count = () => context.supabase.from("profiles").select("id", { count: "exact", head: true });
-    const [rows, total, suspended, recent, approvalMap] = await Promise.all([
+    const [rows, total, suspended, recent, metaMap] = await Promise.all([
       query,
       count(),
       count().eq("status", "suspended"),
       count().gte("created_at", since),
-      getApprovalStatusMap(),
+      getClientAuthMetaMap(),
     ]);
     if (rows.error || total.error || suspended.error || recent.error) {
       throw new Error("Client accounts could not be loaded");
     }
 
-    const enriched = ((rows.data ?? []) as ClientProfile[]).map((client) => ({
-      ...client,
-      approval_status: approvalMap.get(client.id) ?? "approved",
-    }));
+    const enriched = ((rows.data ?? []) as ClientProfile[]).map((client) => {
+      const meta = metaMap.get(client.id);
+      return {
+        ...client,
+        approval_status: meta?.approval_status ?? "approved",
+        available_balance: meta?.available_balance ?? 0,
+      };
+    });
 
     const filtered =
       data.status === "pending"
@@ -100,7 +107,7 @@ export const listClients = createServerFn({ method: "GET" })
     const pagedClients =
       data.status === "pending" ? filtered.slice(from, from + CLIENTS_PAGE_SIZE) : filtered;
 
-    const pendingCount = Array.from(approvalMap.values()).filter((v) => v === "pending").length;
+    const pendingCount = Array.from(metaMap.values()).filter((v) => v.approval_status === "pending").length;
     const totalCount = total.count ?? 0;
     const suspendedCount = suspended.count ?? 0;
     return {
@@ -123,6 +130,22 @@ export const approveClient = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
     return approveAccount(context.userId, data.userId);
+  });
+
+export const adjustClientBalance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        operation: z.enum(["increase", "decrease"]),
+        amount: z.number().finite().positive().max(100_000_000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    return adjustAccountBalance(context.userId, data.userId, data.operation, data.amount);
   });
 
 export const setClientStatus = createServerFn({ method: "POST" })

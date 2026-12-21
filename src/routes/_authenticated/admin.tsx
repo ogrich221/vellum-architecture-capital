@@ -2,11 +2,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { Ban, Clock, Eye, MoreHorizontal, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, Users, UserX } from "lucide-react";
+import { Ban, Clock, Eye, Minus, MoreHorizontal, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, Users, UserX, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { CLIENTS_PAGE_SIZE } from "@/lib/account-rules";
-import { approveClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
+import { CLIENTS_PAGE_SIZE, computeNextBalance } from "@/lib/account-rules";
+import { adjustClientBalance, approveClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+const usdFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function initialsOf(name: string, email: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -90,9 +91,13 @@ function AdminPage() {
   const [term, setTerm] = useState(q);
   const [viewing, setViewing] = useState<ClientProfile | null>(null);
   const [confirming, setConfirming] = useState<{ client: ClientProfile; action: "suspend" | "remove" } | null>(null);
+  const [adjusting, setAdjusting] = useState<ClientProfile | null>(null);
+  const [balanceOp, setBalanceOp] = useState<"increase" | "decrease">("increase");
+  const [balanceAmount, setBalanceAmount] = useState("1000");
 
   const list = useServerFn(listClients);
   const approve = useServerFn(approveClient);
+  const adjustBalance = useServerFn(adjustClientBalance);
   const changeStatus = useServerFn(setClientStatus);
   const remove = useServerFn(removeClient);
 
@@ -129,6 +134,30 @@ function AdminPage() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "That didn't work. Please try again."),
     onSettled: () => setConfirming(null),
   });
+
+  const balanceMutation = useMutation({
+    mutationFn: async (input: { client: ClientProfile; operation: "increase" | "decrease"; amount: number }) => {
+      const result = await adjustBalance({
+        data: { userId: input.client.id, operation: input.operation, amount: input.amount },
+      });
+      if (!result.ok) throw new Error(result.error);
+      return { ...input, balance: result.balance ?? 0 };
+    },
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
+      await queryClient.invalidateQueries({ queryKey: ["account"] });
+      const name = result.client.full_name || result.client.email;
+      toast.success(`${name} balance updated to ${usdFormat.format(result.balance)}`);
+      setAdjusting(null);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update balance."),
+  });
+
+  function openBalanceDialog(client: ClientProfile, operation: "increase" | "decrease" = "increase") {
+    setAdjusting(client);
+    setBalanceOp(operation);
+    setBalanceAmount("1000");
+  }
 
   function handleSearch(event: FormEvent) {
     event.preventDefault();
@@ -217,6 +246,7 @@ function AdminPage() {
                     <TableHead>Client</TableHead>
                     <TableHead className="hidden md:table-cell">Location</TableHead>
                     <TableHead className="hidden sm:table-cell">Joined</TableHead>
+                    <TableHead>Available balance</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
@@ -239,9 +269,23 @@ function AdminPage() {
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground md:table-cell">{[client.city, client.country].filter(Boolean).join(", ") || "—"}</TableCell>
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{dateFormat.format(new Date(client.created_at))}</TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-sm tabular-nums">{usdFormat.format(client.available_balance ?? 0)}</TableCell>
                         <TableCell><StatusBadge status={client.status} approvalStatus={client.approval_status} /></TableCell>
                         <TableCell>
                           <div className="flex items-center justify-end gap-1.5">
+                            {!isSelf && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 border-white/15 bg-white/[0.04] px-2 text-xs hover:bg-white/[0.1]"
+                                onClick={() => openBalanceDialog(client, "increase")}
+                                aria-label={`Adjust balance for ${client.full_name || client.email}`}
+                              >
+                                <Wallet size={12} aria-hidden="true" />
+                                <span className="hidden lg:inline">Balance</span>
+                              </Button>
+                            )}
                             {!isSelf && client.approval_status === "pending" && (
                               <Button
                                 type="button"
@@ -262,6 +306,8 @@ function AdminPage() {
                                 <DropdownMenuItem onSelect={() => setViewing(client)}><Eye aria-hidden="true" /> View details</DropdownMenuItem>
                                 {!isSelf && (
                                   <>
+                                    <DropdownMenuItem onSelect={() => openBalanceDialog(client, "increase")}><Plus aria-hidden="true" /> Increase balance</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => openBalanceDialog(client, "decrease")}><Minus aria-hidden="true" /> Decrease balance</DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     {client.approval_status === "pending" && (
                                       <DropdownMenuItem onSelect={() => action.mutate({ client, action: "approve" })}><UserCheck aria-hidden="true" /> Approve account</DropdownMenuItem>
@@ -308,6 +354,7 @@ function AdminPage() {
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
               {([
                 ["Status", <StatusBadge key="s" status={viewing.status} approvalStatus={viewing.approval_status} />],
+                ["Available balance", usdFormat.format(viewing.available_balance ?? 0)],
                 ["Phone", viewing.phone || "—"],
                 ["Country", viewing.country || "—"],
                 ["City", viewing.city || "—"],
@@ -320,6 +367,98 @@ function AdminPage() {
               ))}
             </dl>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={adjusting !== null} onOpenChange={(open) => { if (!open && !balanceMutation.isPending) setAdjusting(null); }}>
+        <DialogContent className="border-white/15 bg-card/85 backdrop-blur-xl">
+          <DialogHeader>
+            <DialogTitle className="!mt-0 !text-xl">Adjust available balance</DialogTitle>
+            <DialogDescription>
+              {adjusting?.full_name || adjusting?.email} · Current: {usdFormat.format(adjusting?.available_balance ?? 0)}
+            </DialogDescription>
+          </DialogHeader>
+          {adjusting && (() => {
+            const parsedAmount = Number(balanceAmount);
+            const preview = computeNextBalance({
+              currentBalance: adjusting.available_balance ?? 0,
+              operation: balanceOp,
+              amount: parsedAmount,
+            });
+            return (
+              <form
+                className="grid gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!preview.ok) return;
+                  balanceMutation.mutate({ client: adjusting, operation: balanceOp, amount: parsedAmount });
+                }}
+              >
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-deep/70 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setBalanceOp("increase")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${balanceOp === "increase" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    <Plus size={15} aria-hidden="true" /> Increase (+)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBalanceOp("decrease")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${balanceOp === "decrease" ? "bg-destructive text-destructive-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    <Minus size={15} aria-hidden="true" /> Decrease (−)
+                  </button>
+                </div>
+
+                <div className="grid gap-2">
+                  <label htmlFor="balance-amount" className="text-sm font-medium">Amount (USD)</label>
+                  <Input
+                    id="balance-amount"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={balanceAmount}
+                    onChange={(event) => setBalanceAmount(event.target.value)}
+                    className="tabular-nums"
+                    required
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[500, 1000, 5000, 10000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setBalanceAmount(String(preset))}
+                        className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                      >
+                        ${preset.toLocaleString("en-US")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-white/10 bg-deep/60 px-3.5 py-2.5 text-sm">
+                  {preview.ok ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">New available balance</span>
+                      <strong className="font-mono tabular-nums text-foreground">{usdFormat.format(preview.balance)}</strong>
+                    </div>
+                  ) : (
+                    <p role="alert" className="text-destructive">{preview.error}</p>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="outline" className="bg-transparent" disabled={balanceMutation.isPending} onClick={() => setAdjusting(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={!preview.ok || balanceMutation.isPending}>
+                    {balanceMutation.isPending ? "Updating…" : balanceOp === "increase" ? "Increase balance" : "Decrease balance"}
+                  </Button>
+                </div>
+              </form>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

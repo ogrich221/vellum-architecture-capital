@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { canManageAccount } from "./account-rules";
+import { canManageAccount, computeNextBalance, parseAvailableBalance } from "./account-rules";
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult = { ok: true; balance?: number } | { ok: false; error: string };
 
 export async function isAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
@@ -26,16 +26,57 @@ async function checkTarget(actorId: string, targetId: string) {
   return canManageAccount({ actorId, targetId, targetIsAdmin: (data?.length ?? 0) > 0 });
 }
 
+export interface ClientAuthMeta {
+  approval_status: "pending" | "approved";
+  available_balance: number;
+}
+
 /** Call only after requireAdmin has verified the caller. */
-export async function getApprovalStatusMap(): Promise<Map<string, "pending" | "approved">> {
-  const map = new Map<string, "pending" | "approved">();
+export async function getClientAuthMetaMap(): Promise<Map<string, ClientAuthMeta>> {
+  const map = new Map<string, ClientAuthMeta>();
   const { data, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
   if (error || !data?.users) return map;
   for (const user of data.users) {
-    const raw = user.user_metadata?.["approval_status"];
-    map.set(user.id, raw === "pending" ? "pending" : "approved");
+    const rawApproval = user.user_metadata?.["approval_status"];
+    const rawBalance = user.user_metadata?.["available_balance"];
+    map.set(user.id, {
+      approval_status: rawApproval === "pending" ? "pending" : "approved",
+      available_balance: parseAvailableBalance(rawBalance),
+    });
   }
   return map;
+}
+
+/** Call only after requireAdmin has verified the caller. */
+export async function adjustAccountBalance(
+  actorId: string,
+  targetId: string,
+  operation: "increase" | "decrease",
+  amount: number,
+): Promise<ActionResult> {
+  const decision = await checkTarget(actorId, targetId);
+  if (!decision.allowed) return { ok: false, error: decision.reason };
+
+  const { data: userResult, error: fetchError } = await supabaseAdmin.auth.admin.getUserById(targetId);
+  if (fetchError || !userResult.user) {
+    return { ok: false, error: "Client account could not be found." };
+  }
+
+  const currentBalance = parseAvailableBalance(userResult.user.user_metadata?.["available_balance"]);
+  const computed = computeNextBalance({ currentBalance, operation, amount });
+  if (!computed.ok) return computed;
+
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(targetId, {
+    user_metadata: {
+      ...(userResult.user.user_metadata ?? {}),
+      available_balance: computed.balance,
+    },
+  });
+  if (updateError) {
+    console.error("adjustAccountBalance", updateError.message);
+    return { ok: false, error: "The balance could not be updated. Please try again." };
+  }
+  return { ok: true, balance: computed.balance };
 }
 
 /** Call only after requireAdmin has verified the caller. */
