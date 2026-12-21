@@ -1,9 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { canManageAccount, computeNextBalance, parseAvailableBalance, type CreateClientInput } from "./account-rules";
+import {
+  canManageAccount,
+  computeNextBalance,
+  parseAvailableBalance,
+  parseWalletBalances,
+  type ClientTransaction,
+  type CreateClientInput,
+  type WalletBalances,
+  type WalletKey,
+} from "./account-rules";
 
-export type ActionResult = { ok: true; balance?: number } | { ok: false; error: string };
+export type ActionResult = { ok: true; balance?: number; balances?: WalletBalances } | { ok: false; error: string };
 
 export async function isAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
@@ -29,6 +38,20 @@ async function checkTarget(actorId: string, targetId: string) {
 export interface ClientAuthMeta {
   approval_status: "pending" | "approved";
   available_balance: number;
+  balances: WalletBalances;
+  transactions: ClientTransaction[];
+  referred_by: string;
+}
+
+function parseStoredTransactions(raw: unknown): ClientTransaction[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is ClientTransaction =>
+      typeof item === "object" &&
+      item !== null &&
+      typeof (item as ClientTransaction).id === "string" &&
+      typeof (item as ClientTransaction).amount === "number",
+  );
 }
 
 /** Call only after requireAdmin has verified the caller. */
@@ -37,14 +60,28 @@ export async function getClientAuthMetaMap(): Promise<Map<string, ClientAuthMeta
   const { data, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
   if (error || !data?.users) return map;
   for (const user of data.users) {
-    const rawApproval = user.user_metadata?.["approval_status"];
-    const rawBalance = user.user_metadata?.["available_balance"];
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const rawApproval = meta["approval_status"];
+    const balances = parseWalletBalances(meta);
+    const transactions = parseStoredTransactions(meta["transactions"]);
+    const rawRef = meta["referred_by"];
     map.set(user.id, {
       approval_status: rawApproval === "pending" ? "pending" : "approved",
-      available_balance: parseAvailableBalance(rawBalance),
+      available_balance: balances.availableFunds,
+      balances,
+      transactions,
+      referred_by: typeof rawRef === "string" ? rawRef : "",
     });
   }
   return map;
+}
+
+function transactionTypeForWallet(wallet: WalletKey, operation: "increase" | "decrease"): ClientTransaction["type"] {
+  if (wallet === "total_mining_balance") return "mining";
+  if (wallet === "interest_wallet") return "interest";
+  if (wallet === "total_withdraw_balance") return "withdrawal";
+  if (wallet === "total_deposit_balance") return "deposit";
+  return operation === "increase" ? "deposit" : "withdrawal";
 }
 
 /** Call only after requireAdmin has verified the caller. */
@@ -53,6 +90,7 @@ export async function adjustAccountBalance(
   targetId: string,
   operation: "increase" | "decrease",
   amount: number,
+  wallet: WalletKey = "available_balance",
 ): Promise<ActionResult> {
   const decision = await checkTarget(actorId, targetId);
   if (!decision.allowed) return { ok: false, error: decision.reason };
@@ -62,21 +100,85 @@ export async function adjustAccountBalance(
     return { ok: false, error: "Client account could not be found." };
   }
 
-  const currentBalance = parseAvailableBalance(userResult.user.user_metadata?.["available_balance"]);
+  const existingMeta = (userResult.user.user_metadata ?? {}) as Record<string, unknown>;
+  const currentBalance = parseAvailableBalance(existingMeta[wallet]);
   const computed = computeNextBalance({ currentBalance, operation, amount });
   if (!computed.ok) return computed;
 
+  const refDigits = String(1000 + Math.floor(Math.random() * 9000));
+  const tx: ClientTransaction = {
+    id: `tx-admin-${Date.now()}-${refDigits}`,
+    type: transactionTypeForWallet(wallet, operation),
+    amount: Math.round(amount * 100) / 100,
+    channel: operation === "increase" ? "Admin Allocation" : "Admin Adjustment",
+    reference: `VC-••${refDigits}`,
+    status: "Completed",
+    createdAt: new Date().toISOString(),
+  };
+
+  const nextTransactions = [tx, ...parseStoredTransactions(existingMeta["transactions"])].slice(0, 50);
+  const nextMeta: Record<string, unknown> = {
+    ...existingMeta,
+    [wallet]: computed.balance,
+    transactions: nextTransactions,
+  };
+
   const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(targetId, {
-    user_metadata: {
-      ...(userResult.user.user_metadata ?? {}),
-      available_balance: computed.balance,
-    },
+    user_metadata: nextMeta,
   });
   if (updateError) {
     console.error("adjustAccountBalance", updateError.message);
     return { ok: false, error: "The balance could not be updated. Please try again." };
   }
-  return { ok: true, balance: computed.balance };
+  return { ok: true, balance: computed.balance, balances: parseWalletBalances(nextMeta) };
+}
+
+/** Call only after requireAdmin has verified the caller. */
+export async function completeClientTransaction(
+  actorId: string,
+  targetId: string,
+  transactionId: string,
+): Promise<ActionResult> {
+  const decision = await checkTarget(actorId, targetId);
+  if (!decision.allowed) return { ok: false, error: decision.reason };
+
+  const { data: userResult, error: fetchError } = await supabaseAdmin.auth.admin.getUserById(targetId);
+  if (fetchError || !userResult.user) {
+    return { ok: false, error: "Client account could not be found." };
+  }
+
+  const existingMeta = (userResult.user.user_metadata ?? {}) as Record<string, unknown>;
+  const existingTxs = parseStoredTransactions(existingMeta["transactions"]);
+  const targetTx = existingTxs.find((item) => item.id === transactionId);
+  if (!targetTx) {
+    return { ok: false, error: "Transaction could not be found." };
+  }
+  if (targetTx.status === "Completed") {
+    return { ok: true, balances: parseWalletBalances(existingMeta) };
+  }
+
+  const updatedTxs = existingTxs.map((item) =>
+    item.id === transactionId ? { ...item, status: "Completed" as const } : item,
+  );
+  const nextMeta: Record<string, unknown> = {
+    ...existingMeta,
+    transactions: updatedTxs,
+  };
+
+  // Crediting available_balance when a pending deposit is completed by admin.
+  if (targetTx.type === "deposit" && targetTx.status === "Pending") {
+    const currentAvailable = parseAvailableBalance(existingMeta["available_balance"]);
+    nextMeta["available_balance"] = Math.round((currentAvailable + targetTx.amount) * 100) / 100;
+  }
+
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(targetId, {
+    user_metadata: nextMeta,
+  });
+  if (updateError) {
+    console.error("completeClientTransaction", updateError.message);
+    return { ok: false, error: "The transaction could not be completed. Please try again." };
+  }
+  return { ok: true, balances: parseWalletBalances(nextMeta) };
 }
 
 /** Call only after requireAdmin has verified the caller. */

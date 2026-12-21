@@ -133,3 +133,13 @@ export interface ClientTransaction {
   destination?: string;
   createdAt: string;
 }
+
+export const WALLET_KEYS = [
+  "available_balance",
+  "total_deposit_balance",
+  "total_mining_balance",
+  "total_withdraw_balance",
+  "interest_wallet",
+] as const;
+
+export type WalletKey = (typeof WALLET_KEYS)[number];

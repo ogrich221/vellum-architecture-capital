@@ -2,11 +2,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { Ban, Clock, Eye, Minus, MoreHorizontal, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX, Wallet } from "lucide-react";
+import { Ban, Check, Clock, Eye, Minus, MoreHorizontal, Plus, RotateCcw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { CLIENTS_PAGE_SIZE, computeNextBalance, createClientSchema, MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
-import { adjustClientBalance, approveClient, createClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
+import { CLIENTS_PAGE_SIZE, computeNextBalance, createClientSchema, MIN_PASSWORD_LENGTH, type WalletKey } from "@/lib/account-rules";
+import { adjustClientBalance, approveClient, completeTransaction, createClient, listClients, removeClient, setClientStatus, type ClientProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { PasswordInput } from "@/components/PasswordInput";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -52,6 +52,25 @@ export const Route = createFileRoute("/_authenticated/admin")({
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const usdFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const WALLET_OPTIONS: { key: WalletKey; label: string }[] = [
+  { key: "available_balance", label: "Available Funds Balance" },
+  { key: "total_deposit_balance", label: "Total Deposit Balance" },
+  { key: "total_mining_balance", label: "Total Mining Balance" },
+  { key: "total_withdraw_balance", label: "Total Withdraw Balance" },
+  { key: "interest_wallet", label: "Interest Wallet" },
+];
+
+function walletValueFor(client: ClientProfile | null, key: WalletKey): number {
+  if (!client) return 0;
+  const b = client.balances;
+  if (!b) return key === "available_balance" ? (client.available_balance ?? 0) : 0;
+  if (key === "available_balance") return b.availableFunds;
+  if (key === "total_deposit_balance") return b.totalDeposit;
+  if (key === "total_mining_balance") return b.totalMining;
+  if (key === "total_withdraw_balance") return b.totalWithdraw;
+  return b.interestWallet;
+}
+
 function initialsOf(name: string, email: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const letters = parts.length > 1 ? `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}` : (parts[0] ?? email).slice(0, 2);
@@ -95,6 +114,7 @@ function AdminPage() {
   const [confirming, setConfirming] = useState<{ client: ClientProfile; action: "suspend" | "remove" } | null>(null);
   const [adjusting, setAdjusting] = useState<ClientProfile | null>(null);
   const [balanceOp, setBalanceOp] = useState<"increase" | "decrease">("increase");
+  const [balanceWallet, setBalanceWallet] = useState<WalletKey>("available_balance");
   const [balanceAmount, setBalanceAmount] = useState("1000");
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -107,6 +127,7 @@ function AdminPage() {
   const create = useServerFn(createClient);
   const approve = useServerFn(approveClient);
   const adjustBalance = useServerFn(adjustClientBalance);
+  const finishTx = useServerFn(completeTransaction);
   const changeStatus = useServerFn(setClientStatus);
   const remove = useServerFn(removeClient);
 
@@ -145,9 +166,9 @@ function AdminPage() {
   });
 
   const balanceMutation = useMutation({
-    mutationFn: async (input: { client: ClientProfile; operation: "increase" | "decrease"; amount: number }) => {
+    mutationFn: async (input: { client: ClientProfile; operation: "increase" | "decrease"; amount: number; wallet: WalletKey }) => {
       const result = await adjustBalance({
-        data: { userId: input.client.id, operation: input.operation, amount: input.amount },
+        data: { userId: input.client.id, operation: input.operation, amount: input.amount, wallet: input.wallet },
       });
       if (!result.ok) throw new Error(result.error);
       return { ...input, balance: result.balance ?? 0 };
@@ -156,10 +177,26 @@ function AdminPage() {
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
       await queryClient.invalidateQueries({ queryKey: ["account"] });
       const name = result.client.full_name || result.client.email;
-      toast.success(`${name} balance updated to ${usdFormat.format(result.balance)}`);
+      const walletLabel = WALLET_OPTIONS.find((w) => w.key === result.wallet)?.label ?? "Balance";
+      toast.success(`${name} ${walletLabel} updated to ${usdFormat.format(result.balance)}`);
       setAdjusting(null);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update balance."),
+  });
+
+  const completeTxMutation = useMutation({
+    mutationFn: async (input: { client: ClientProfile; transactionId: string }) => {
+      const result = await finishTx({ data: { userId: input.client.id, transactionId: input.transactionId } });
+      if (!result.ok) throw new Error(result.error);
+      return result;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
+      await queryClient.invalidateQueries({ queryKey: ["account"] });
+      setViewing(null);
+      toast.success("Transaction marked as completed");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not complete transaction."),
   });
 
   const createMutation = useMutation({
@@ -200,6 +237,7 @@ function AdminPage() {
   function openBalanceDialog(client: ClientProfile, operation: "increase" | "decrease" = "increase") {
     setAdjusting(client);
     setBalanceOp(operation);
+    setBalanceWallet("available_balance");
     setBalanceAmount("1000");
   }
 
@@ -326,7 +364,12 @@ function AdminPage() {
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground md:table-cell">{[client.city, client.country].filter(Boolean).join(", ") || "—"}</TableCell>
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{dateFormat.format(new Date(client.created_at))}</TableCell>
-                        <TableCell className="whitespace-nowrap font-mono text-sm tabular-nums">{usdFormat.format(client.available_balance ?? 0)}</TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-sm tabular-nums">
+                          <div>{usdFormat.format(client.balances?.totalBalance ?? client.available_balance ?? 0)}</div>
+                          {(client.transactions ?? []).some((tx) => tx.status !== "Completed") && (
+                            <span className="text-[11px] text-amber-300">Pending request</span>
+                          )}
+                        </TableCell>
                         <TableCell><StatusBadge status={client.status} approvalStatus={client.approval_status} /></TableCell>
                         <TableCell>
                           <div className="flex items-center justify-end gap-1.5">
@@ -477,21 +520,56 @@ function AdminPage() {
             <DialogDescription>{viewing?.email}</DialogDescription>
           </DialogHeader>
           {viewing && (
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
-              {([
-                ["Status", <StatusBadge key="s" status={viewing.status} approvalStatus={viewing.approval_status} />],
-                ["Available balance", usdFormat.format(viewing.available_balance ?? 0)],
-                ["Phone", viewing.phone || "—"],
-                ["Country", viewing.country || "—"],
-                ["City", viewing.city || "—"],
-                ["Occupation", viewing.occupation || "—"],
-                ["Area of interest", viewing.investment_focus || "—"],
-                ["Joined", dateFormat.format(new Date(viewing.created_at))],
-                ["Last updated", dateFormat.format(new Date(viewing.updated_at))],
-              ] as const).map(([label, value]) => (
-                <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>
-              ))}
-            </dl>
+            <div className="grid max-h-[70vh] gap-4 overflow-y-auto pr-1">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-sm">
+                {([
+                  ["Status", <StatusBadge key="s" status={viewing.status} approvalStatus={viewing.approval_status} />],
+                  ["Total balance", usdFormat.format(viewing.balances?.totalBalance ?? viewing.available_balance ?? 0)],
+                  ["Available funds", usdFormat.format(viewing.balances?.availableFunds ?? viewing.available_balance ?? 0)],
+                  ["Total deposit", usdFormat.format(viewing.balances?.totalDeposit ?? 0)],
+                  ["Total mining", usdFormat.format(viewing.balances?.totalMining ?? 0)],
+                  ["Total withdraw", usdFormat.format(viewing.balances?.totalWithdraw ?? 0)],
+                  ["Interest wallet", usdFormat.format(viewing.balances?.interestWallet ?? 0)],
+                  ["Referred by", viewing.referred_by || "—"],
+                  ["Phone", viewing.phone || "—"],
+                  ["Country", viewing.country || "—"],
+                  ["City", viewing.city || "—"],
+                  ["Occupation", viewing.occupation || "—"],
+                  ["Area of interest", viewing.investment_focus || "—"],
+                  ["Joined", dateFormat.format(new Date(viewing.created_at))],
+                ] as const).map(([label, value]) => (
+                  <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>
+                ))}
+              </dl>
+
+              {(viewing.transactions?.length ?? 0) > 0 && (
+                <div className="grid gap-2 border-t border-white/10 pt-3">
+                  <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Recent transactions</div>
+                  <div className="grid gap-2">
+                    {viewing.transactions!.slice(0, 6).map((tx) => (
+                      <div key={tx.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-deep/60 px-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-medium capitalize text-foreground">{tx.type} · {usdFormat.format(tx.amount)}</div>
+                          <div className="truncate text-muted-foreground">{tx.channel} · {tx.reference} · {tx.status}</div>
+                        </div>
+                        {tx.status !== "Completed" && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={completeTxMutation.isPending}
+                            onClick={() => completeTxMutation.mutate({ client: viewing, transactionId: tx.id })}
+                            className="h-7 shrink-0 border-primary/40 bg-primary/10 px-2.5 text-xs text-primary hover:bg-primary hover:text-primary-foreground"
+                          >
+                            <Check size={12} aria-hidden="true" /> Complete
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </DialogContent>
       </Dialog>
@@ -499,15 +577,16 @@ function AdminPage() {
       <Dialog open={adjusting !== null} onOpenChange={(open) => { if (!open && !balanceMutation.isPending) setAdjusting(null); }}>
         <DialogContent className="max-w-[calc(100vw-2rem)] border-white/15 bg-card/85 backdrop-blur-xl sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="!mt-0 !text-xl">Adjust available balance</DialogTitle>
+            <DialogTitle className="!mt-0 !text-xl">Adjust wallet balance</DialogTitle>
             <DialogDescription>
-              {adjusting?.full_name || adjusting?.email} · Current: {usdFormat.format(adjusting?.available_balance ?? 0)}
+              {adjusting?.full_name || adjusting?.email} · Current: {usdFormat.format(walletValueFor(adjusting, balanceWallet))}
             </DialogDescription>
           </DialogHeader>
           {adjusting && (() => {
             const parsedAmount = Number(balanceAmount);
+            const currentWalletBalance = walletValueFor(adjusting, balanceWallet);
             const preview = computeNextBalance({
-              currentBalance: adjusting.available_balance ?? 0,
+              currentBalance: currentWalletBalance,
               operation: balanceOp,
               amount: parsedAmount,
             });
@@ -517,9 +596,21 @@ function AdminPage() {
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!preview.ok) return;
-                  balanceMutation.mutate({ client: adjusting, operation: balanceOp, amount: parsedAmount });
+                  balanceMutation.mutate({ client: adjusting, operation: balanceOp, amount: parsedAmount, wallet: balanceWallet });
                 }}
               >
+                <div className="grid gap-1.5">
+                  <label htmlFor="balance-wallet" className="text-sm font-medium">Target wallet</label>
+                  <Select value={balanceWallet} onValueChange={(value) => setBalanceWallet(value as WalletKey)}>
+                    <SelectTrigger id="balance-wallet" className="border-white/10 bg-deep/70"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {WALLET_OPTIONS.map((w) => (
+                        <SelectItem key={w.key} value={w.key}>{w.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <div className="grid grid-cols-2 gap-2 rounded-lg bg-deep/70 p-1">
                   <button
                     type="button"

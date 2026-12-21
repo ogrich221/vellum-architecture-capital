@@ -26,6 +26,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 import {
   adjustAccountBalance,
   approveAccount,
+  completeClientTransaction,
   createClientAccount,
   deleteAccount,
   getClientAuthMetaMap,
@@ -113,21 +114,94 @@ describe("Admin-to-user server operations", () => {
     mockUpdateUserById.mockResolvedValue({ error: null });
 
     const inc = await adjustAccountBalance("admin-1", "client-1", "increase", 250);
-    expect(inc).toEqual({ ok: true, balance: 750 });
-    expect(mockUpdateUserById).toHaveBeenCalledWith("client-1", {
-      user_metadata: { available_balance: 750 },
-    });
+    expect(inc.ok).toBe(true);
+    if (inc.ok) {
+      expect(inc.balance).toBe(750);
+      expect(inc.balances?.availableFunds).toBe(750);
+    }
+    expect(mockUpdateUserById).toHaveBeenCalledWith(
+      "client-1",
+      expect.objectContaining({
+        user_metadata: expect.objectContaining({
+          available_balance: 750,
+          transactions: expect.arrayContaining([
+            expect.objectContaining({ type: "deposit", amount: 250, status: "Completed" }),
+          ]),
+        }),
+      }),
+    );
 
     mockGetUserById.mockResolvedValue({
       data: { user: { id: "client-1", user_metadata: { available_balance: 750 } } },
       error: null,
     });
     const dec = await adjustAccountBalance("admin-1", "client-1", "decrease", 300);
-    expect(dec).toEqual({ ok: true, balance: 450 });
+    expect(dec.ok).toBe(true);
+    if (dec.ok) expect(dec.balance).toBe(450);
 
     const overdraw = await adjustAccountBalance("admin-1", "client-1", "decrease", 1000);
     expect(overdraw).toEqual({ ok: false, error: "Available balance cannot go below $0.00." });
     expect(mockUpdateUserById).toHaveBeenCalledTimes(2);
+  });
+
+  it("adjusts mining & interest wallets and completes user pending deposit/withdrawal transactions", async () => {
+    mockRoleLookup(false);
+    mockGetUserById.mockResolvedValue({
+      data: {
+        user: {
+          id: "client-1",
+          user_metadata: {
+            available_balance: 1000,
+            total_mining_balance: 500,
+            transactions: [
+              {
+                id: "tx-dep-1",
+                type: "deposit",
+                amount: 2500,
+                channel: "Institutional Bank Wire",
+                reference: "VC-••1111",
+                status: "Pending",
+                createdAt: "2026-12-21T10:00:00Z",
+              },
+              {
+                id: "tx-wd-1",
+                type: "withdrawal",
+                amount: 300,
+                channel: "SEPA Instant",
+                reference: "VC-••2222",
+                status: "Processing",
+                createdAt: "2026-12-21T11:00:00Z",
+              },
+            ],
+          },
+        },
+      },
+      error: null,
+    });
+    mockUpdateUserById.mockResolvedValue({ error: null });
+
+    const miningRes = await adjustAccountBalance(
+      "admin-1",
+      "client-1",
+      "increase",
+      1500,
+      "total_mining_balance",
+    );
+    expect(miningRes.ok).toBe(true);
+    if (miningRes.ok) {
+      expect(miningRes.balance).toBe(2000);
+      expect(miningRes.balances?.totalMining).toBe(2000);
+      expect(miningRes.balances?.totalBalance).toBe(3000);
+    }
+
+    const depComplete = await completeClientTransaction("admin-1", "client-1", "tx-dep-1");
+    expect(depComplete.ok).toBe(true);
+    if (depComplete.ok) {
+      expect(depComplete.balances?.availableFunds).toBe(3500);
+    }
+
+    const wdComplete = await completeClientTransaction("admin-1", "client-1", "tx-wd-1");
+    expect(wdComplete.ok).toBe(true);
   });
 
   it("suspends, reactivates, and deletes non-admin client accounts", async () => {
@@ -159,20 +233,37 @@ describe("Admin-to-user server operations", () => {
     expect(delAdminRes.ok).toBe(false);
   });
 
-  it("maps approval status and available balance from listed auth users", async () => {
+  it("maps approval status, multi-wallet balances, transactions, and referral code from listed auth users", async () => {
     mockListUsers.mockResolvedValue({
       data: {
         users: [
           { id: "u1", user_metadata: { approval_status: "pending", available_balance: 0 } },
-          { id: "u2", user_metadata: { approval_status: "approved", available_balance: 14250.75 } },
+          {
+            id: "u2",
+            user_metadata: {
+              approval_status: "approved",
+              available_balance: 14250.75,
+              total_mining_balance: 1000,
+              referred_by: "VC-PARTNER1",
+            },
+          },
         ],
       },
       error: null,
     });
 
     const map = await getClientAuthMetaMap();
-    expect(map.get("u1")).toEqual({ approval_status: "pending", available_balance: 0 });
-    expect(map.get("u2")).toEqual({ approval_status: "approved", available_balance: 14250.75 });
+    expect(map.get("u1")).toMatchObject({ approval_status: "pending", available_balance: 0 });
+    expect(map.get("u2")).toMatchObject({
+      approval_status: "approved",
+      available_balance: 14250.75,
+      referred_by: "VC-PARTNER1",
+      balances: {
+        availableFunds: 14250.75,
+        totalMining: 1000,
+        totalBalance: 15250.75,
+      },
+    });
   });
 
   it("creates a pre-approved client account with initial balance and rejects duplicates", async () => {

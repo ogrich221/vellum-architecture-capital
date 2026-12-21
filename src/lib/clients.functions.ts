@@ -8,10 +8,21 @@ import {
   parseAvailableBalance,
   parseWalletBalances,
   profileSchema,
+  WALLET_KEYS,
   type ClientTransaction,
   type WalletBalances,
 } from "./account-rules";
-import { adjustAccountBalance, approveAccount, createClientAccount, deleteAccount, getClientAuthMetaMap, isAdmin, requireAdmin, setAccountStatus } from "./clients.server";
+import {
+  adjustAccountBalance,
+  approveAccount,
+  completeClientTransaction,
+  createClientAccount,
+  deleteAccount,
+  getClientAuthMetaMap,
+  isAdmin,
+  requireAdmin,
+  setAccountStatus,
+} from "./clients.server";
 
 const PROFILE_COLUMNS =
   "id,email,full_name,phone,country,city,occupation,investment_focus,status,created_at,updated_at";
@@ -28,6 +39,9 @@ export interface ClientProfile {
   status: string;
   approval_status?: "pending" | "approved";
   available_balance?: number;
+  balances?: WalletBalances;
+  transactions?: ClientTransaction[];
+  referred_by?: string;
   created_at: string;
   updated_at: string;
 }
@@ -196,6 +210,9 @@ export const listClients = createServerFn({ method: "GET" })
         ...client,
         approval_status: meta?.approval_status ?? "approved",
         available_balance: meta?.available_balance ?? 0,
+        balances: meta?.balances,
+        transactions: meta?.transactions ?? [],
+        referred_by: meta?.referred_by ?? "",
       };
     });
 
@@ -240,12 +257,23 @@ export const adjustClientBalance = createServerFn({ method: "POST" })
         userId: z.string().uuid(),
         operation: z.enum(["increase", "decrease"]),
         amount: z.number().finite().positive().max(100_000_000),
+        wallet: z.enum(WALLET_KEYS).default("available_balance"),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
-    return adjustAccountBalance(context.userId, data.userId, data.operation, data.amount);
+    return adjustAccountBalance(context.userId, data.userId, data.operation, data.amount, data.wallet);
+  });
+
+export const completeTransaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ userId: z.string().uuid(), transactionId: z.string().min(1) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    return completeClientTransaction(context.userId, data.userId, data.transactionId);
   });
 
 export const setClientStatus = createServerFn({ method: "POST" })
