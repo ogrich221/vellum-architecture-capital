@@ -82,7 +82,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "Arquitectura moderna escultural que se eleva hacia un cielo iluminado por el sol",
     "Close": "Cerrar",
     "Main navigation": "Navegación principal",
-    "Vellum Capital home": "Inicio de Vellum Capital"
+    "Vellum Capital home": "Inicio de Vellum Capital",
+    "Client sign in": "Acceso clientes",
+    "My account": "Mi cuenta"
   },
   "fr": {
     "Our approach": "Notre approche",
@@ -167,7 +169,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "Architecture moderne sculpturale s’élevant vers un ciel ensoleillé",
     "Close": "Fermer",
     "Main navigation": "Navigation principale",
-    "Vellum Capital home": "Accueil Vellum Capital"
+    "Vellum Capital home": "Accueil Vellum Capital",
+    "Client sign in": "Espace client",
+    "My account": "Mon compte"
   },
   "de": {
     "Our approach": "Unser Ansatz",
@@ -252,7 +256,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "Skulpturale moderne Architektur vor einem sonnigen Himmel",
     "Close": "Schließen",
     "Main navigation": "Hauptnavigation",
-    "Vellum Capital home": "Vellum Capital Startseite"
+    "Vellum Capital home": "Vellum Capital Startseite",
+    "Client sign in": "Kunden-Login",
+    "My account": "Mein Konto"
   },
   "it": {
     "Our approach": "Il nostro approccio",
@@ -337,7 +343,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "Architettura moderna scultorea che si innalza verso un cielo soleggiato",
     "Close": "Chiudi",
     "Main navigation": "Navigazione principale",
-    "Vellum Capital home": "Home Vellum Capital"
+    "Vellum Capital home": "Home Vellum Capital",
+    "Client sign in": "Accesso clienti",
+    "My account": "Il mio account"
   },
   "pt": {
     "Our approach": "A nossa abordagem",
@@ -422,7 +430,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "Arquitetura moderna escultural elevando-se em direção a um céu ensolarado",
     "Close": "Fechar",
     "Main navigation": "Navegação principal",
-    "Vellum Capital home": "Página inicial da Vellum Capital"
+    "Vellum Capital home": "Página inicial da Vellum Capital",
+    "Client sign in": "Acesso de clientes",
+    "My account": "A minha conta"
   },
   "nl": {
     "Our approach": "Onze aanpak",
@@ -507,7 +517,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "Sculpturale moderne architectuur die oprijst naar een zonnige hemel",
     "Close": "Sluiten",
     "Main navigation": "Hoofdnavigatie",
-    "Vellum Capital home": "Vellum Capital startpagina"
+    "Vellum Capital home": "Vellum Capital startpagina",
+    "Client sign in": "Klantenlogin",
+    "My account": "Mijn account"
   },
   "ru": {
     "Our approach": "Наш подход",
@@ -592,7 +604,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "Скульптурная современная архитектура на фоне солнечного неба",
     "Close": "Закрыть",
     "Main navigation": "Основная навигация",
-    "Vellum Capital home": "Главная Vellum Capital"
+    "Vellum Capital home": "Главная Vellum Capital",
+    "Client sign in": "Вход для клиентов",
+    "My account": "Мой аккаунт"
   },
   "zh": {
     "Our approach": "我们的方法",
@@ -677,7 +691,9 @@
     "Sculptural modern architecture rising toward a sunlit sky": "向阳光明媚的天空延伸的雕塑般现代建筑",
     "Close": "关闭",
     "Main navigation": "主导航",
-    "Vellum Capital home": "Vellum Capital 首页"
+    "Vellum Capital home": "Vellum Capital 首页",
+    "Client sign in": "客户登录",
+    "My account": "我的账户"
   },
   "ja": {
     "Our approach": "私たちのアプローチ",
@@ -762,6 +778,8 @@
     "Sculptural modern architecture rising toward a sunlit sky": "陽光に満ちた空へ伸びる彫刻的な現代建築",
     "Close": "閉じる",
     "Main navigation": "メインナビゲーション",
-    "Vellum Capital home": "Vellum Capital ホーム"
+    "Vellum Capital home": "Vellum Capital ホーム",
+    "Client sign in": "お客様ログイン",
+    "My account": "マイアカウント"
   }
 }

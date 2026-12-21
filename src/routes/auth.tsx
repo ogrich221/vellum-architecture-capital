@@ -1,0 +1,223 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, MailCheck, ShieldCheck, UserRound, MessagesSquare } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useSessionUser } from "@/lib/session-context";
+import { MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
+import { BrandLink } from "@/components/AppHeader";
+import { GoogleButton } from "@/components/GoogleButton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const contact = "contactsupport@charteredplatinumcargo.click";
+type Mode = "signin" | "register" | "forgot";
+
+export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): { mode?: "register" | "forgot" } => {
+    const mode = search["mode"];
+    return mode === "register" || mode === "forgot" ? { mode } : {};
+  },
+  head: () => ({
+    meta: [
+      { title: "Client sign in — Vellum Capital" },
+      { name: "description", content: "Sign in to your Vellum Capital client account or open a new one." },
+      { property: "og:title", content: "Client sign in — Vellum Capital" },
+      { property: "og:description", content: "Sign in to your Vellum Capital client account or open a new one." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: AuthPage,
+});
+
+function friendlyError(message: string) {
+  const text = message.toLowerCase();
+  if (text.includes("banned")) return `This account is suspended. Please email ${contact}.`;
+  if (text.includes("invalid login")) return "That email and password don't match.";
+  if (text.includes("not confirmed")) return "Please confirm your email first — the link is in your inbox.";
+  if (text.includes("already registered")) return "An account with this email already exists. Try signing in.";
+  return message;
+}
+
+const points = [
+  { icon: UserRound, title: "Your details in one place", text: "Keep your contact details and investment interests up to date." },
+  { icon: MessagesSquare, title: "A direct line to our team", text: "Reach an advisor from your account whenever you have a question." },
+  { icon: ShieldCheck, title: "Private by design", text: "Only you and our client team can see your profile." },
+];
+
+function AuthPage() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const user = useSessionUser();
+  const mode: Mode = search.mode ?? "signin";
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState<"" | "confirm" | "reset">("");
+
+  // A signed-in visitor (including one returning from Google) goes straight to their account.
+  useEffect(() => {
+    if (user) void navigate({ to: "/account", replace: true });
+  }, [user, navigate]);
+
+  function switchMode(next: Mode) {
+    setError("");
+    setSent("");
+    void navigate({ to: ".", search: next === "signin" ? {} : { mode: next }, replace: true });
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      if (mode === "signin") {
+        const { error: failure } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (failure) setError(friendlyError(failure.message));
+      } else if (mode === "register") {
+        if (fullName.trim().length < 2) return setError("Enter your full name.");
+        if (password.length < MIN_PASSWORD_LENGTH) return setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`);
+        const { data, error: failure } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/auth`, data: { full_name: fullName.trim() } },
+        });
+        if (failure) setError(friendlyError(failure.message));
+        else if (!data.session) setSent("confirm");
+      } else {
+        const { error: failure } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (failure) setError(friendlyError(failure.message));
+        else setSent("reset");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const heading = mode === "signin" ? "Welcome back" : mode === "register" ? "Open your client account" : "Reset your password";
+  const intro =
+    mode === "signin"
+      ? "Sign in to view and manage your client profile."
+      : mode === "register"
+        ? "It takes a minute. We'll email you a link to confirm your address."
+        : "Enter your email and we'll send you a link to choose a new password.";
+
+  return (
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <aside className="hidden flex-col justify-between gap-12 border-r border-border bg-deep p-12 lg:flex">
+        <BrandLink />
+        <div className="grid gap-8">
+          <h1 className="text-4xl leading-tight">Your Vellum<br /><em>client account.</em></h1>
+          <ul className="grid gap-6">
+            {points.map((point) => (
+              <li key={point.title} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
+                <span className="flex size-10 items-center justify-center rounded-lg border border-border bg-card text-primary"><point.icon size={18} aria-hidden="true" /></span>
+                <div>
+                  <p className="font-medium">{point.title}</p>
+                  <p className="text-sm text-muted-foreground">{point.text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-muted-foreground">Investments carry risk. Capital is at risk and returns are not guaranteed.</p>
+      </aside>
+
+      <main className="flex flex-col items-center justify-center gap-8 px-5 py-10">
+        <div className="lg:hidden"><BrandLink /></div>
+        <div className="grid w-full max-w-md gap-6 rounded-xl border border-border bg-card p-6 shadow-(--shadow-panel) sm:p-8">
+          {sent ? (
+            <div className="grid justify-items-center gap-4 py-4 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary"><MailCheck aria-hidden="true" /></span>
+              <h1 className="text-2xl">Check your email</h1>
+              <p className="text-sm text-muted-foreground">
+                {sent === "confirm"
+                  ? `We sent a confirmation link to ${email.trim()}. Open it to activate your account, then sign in.`
+                  : `If an account exists for ${email.trim()}, a link to reset your password is on its way.`}
+              </p>
+              <Button variant="outline" className="bg-transparent" onClick={() => switchMode("signin")}>Back to sign in</Button>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-2">
+                <h1 className="text-2xl">{heading}</h1>
+                <p className="text-sm text-muted-foreground">{intro}</p>
+              </div>
+
+              {mode !== "forgot" && (
+                <div role="tablist" aria-label="Account access" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+                  {(["signin", "register"] as const).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      role="tab"
+                      aria-selected={mode === item}
+                      onClick={() => switchMode(item)}
+                      className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground aria-selected:bg-background aria-selected:text-foreground"
+                    >
+                      {item === "signin" ? "Sign in" : "Create account"}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <form className="grid gap-4" onSubmit={handleSubmit} noValidate={false}>
+                {mode === "register" && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="full-name">Full name</Label>
+                    <Input id="full-name" autoComplete="name" required value={fullName} onChange={(event) => setFullName(event.target.value)} />
+                  </div>
+                )}
+                <div className="grid gap-2">
+                  <Label htmlFor="email">Email address</Label>
+                  <Input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+                </div>
+                {mode !== "forgot" && (
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <Label htmlFor="password">Password</Label>
+                      {mode === "signin" && (
+                        <button type="button" className="text-xs text-primary hover:underline" onClick={() => switchMode("forgot")}>Forgot password?</button>
+                      )}
+                    </div>
+                    <Input
+                      id="password"
+                      type="password"
+                      autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                      required
+                      minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                    />
+                    {mode === "register" && <p className="text-xs text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters.</p>}
+                  </div>
+                )}
+                {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+                <Button type="submit" size="lg" className="h-11 w-full" disabled={busy}>
+                  {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "register" ? "Create account" : "Send reset link"}
+                </Button>
+              </form>
+
+              {mode === "forgot" ? (
+                <button type="button" className="inline-flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground" onClick={() => switchMode("signin")}>
+                  <ArrowLeft size={15} aria-hidden="true" /> Back to sign in
+                </button>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
+                  <GoogleButton />
+                </>
+              )}
+            </>
+          )}
+        </div>
+        <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={15} aria-hidden="true" /> Back to the homepage</Link>
+      </main>
+    </div>
+  );
+}

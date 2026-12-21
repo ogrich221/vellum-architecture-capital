@@ -1,0 +1,56 @@
+import { z } from "zod";
+
+export const INVESTMENT_FOCUS_OPTIONS = [
+  "Digital assets",
+  "Global markets",
+  "Long-term wealth",
+  "Not sure yet",
+] as const;
+
+export const profileSchema = z.object({
+  full_name: z.string().trim().min(2, "Enter your full name").max(120, "Name is too long"),
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Phone number is too long")
+    .regex(/^[+\d\s().-]*$/, "Use digits, spaces and + ( ) - only"),
+  country: z.string().trim().max(80, "Too long"),
+  city: z.string().trim().max(80, "Too long"),
+  occupation: z.string().trim().max(80, "Too long"),
+  investment_focus: z
+    .string()
+    .refine(
+      (value) => value === "" || (INVESTMENT_FOCUS_OPTIONS as readonly string[]).includes(value),
+      "Choose one of the listed options",
+    ),
+});
+export type ProfileInput = z.infer<typeof profileSchema>;
+
+export const MIN_PASSWORD_LENGTH = 8;
+
+export type ManageDecision = { allowed: true } | { allowed: false; reason: string };
+
+/** An admin may suspend or remove client accounts, but never their own or another admin's. */
+export function canManageAccount(input: {
+  actorId: string;
+  targetId: string;
+  targetIsAdmin: boolean;
+}): ManageDecision {
+  if (input.actorId === input.targetId) {
+    return { allowed: false, reason: "You can't suspend or remove your own account." };
+  }
+  if (input.targetIsAdmin) {
+    return { allowed: false, reason: "Admin accounts can't be suspended or removed here." };
+  }
+  return { allowed: true };
+}
+
+/** Keeps only characters that are safe inside a client search. */
+export function cleanSearchTerm(value: string): string {
+  return value
+    .replace(/[^\p{L}\p{N}@._\- ]/gu, "")
+    .trim()
+    .slice(0, 60);
+}
+
+export const CLIENTS_PAGE_SIZE = 10;

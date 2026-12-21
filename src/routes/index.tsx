@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, ArrowRight, ShieldCheck, Globe2, ChartNoAxesCombined, Landmark, Languages, Menu, X, Compass, Mail } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { languages, getLanguage, translate } from '@/lib/translations';
 import { LiveTestimonials } from '@/components/LiveTestimonials';
+import { useSessionUser } from '@/lib/session-context';
 import architecture from '@/assets/vellum-architecture.asset.json';
 
 const contact = 'contactsupport@charteredplatinumcargo.click';
@@ -57,6 +58,7 @@ function Homepage() {
   const t = (text: string) => translate(language, text);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<(typeof opportunities)[number] | null>(null);
+  const sessionUser = useSessionUser();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
@@ -83,6 +85,7 @@ function Homepage() {
             <a href="#approach" onClick={() => setMenuOpen(false)}>{t('Our approach')}</a>
             <a href="#opportunities" onClick={() => setMenuOpen(false)}>{t('Opportunities')}</a>
             <a href="#why-vellum" onClick={() => setMenuOpen(false)}>{t('Why Vellum')}</a>
+            {sessionUser ? <Link to="/account">{t('My account')}</Link> : <Link to="/auth">{t('Client sign in')}</Link>}
           </nav>
           <a className="header-contact" href={`mailto:${contact}`}>{t('Let’s talk')}{' '}<ArrowUpRight size={16} /></a>
           {ready && <button className="menu-button" aria-label={t(menuOpen ? 'Close menu' : 'Open menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>}

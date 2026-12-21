@@ -1,4 +1,5 @@
 # Vellum Capital
-- [x] Update the headline and supporting text exactly as supplied.
-- [x] Add a top-left ten-language selector with complete homepage translations and shareable language links.
-- [x] Test every language, reload behavior, translated opportunity details, and mobile presentation.
+- [ ] Client accounts: register, sign in (email and Google), sign out, password reset.
+- [ ] Client profile page where each client views and edits their own details.
+- [ ] Admin dashboard: list all clients, view details, suspend/reactivate, remove accounts.
+- [ ] Give the admin role to the email the user names (waiting on their answer).
