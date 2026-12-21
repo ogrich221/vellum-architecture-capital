@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Radio } from "lucide-react";
+import { ArrowDownLeft, Check, Radio } from "lucide-react";
 import { type Language } from "@/lib/translations";
 import { WITHDRAWAL_ALERTS, TESTIMONIAL_UPDATE_INTERVAL_MS } from "@/lib/testimonials";
 
@@ -126,6 +126,7 @@ export function LiveTestimonials({ language }: { language: Language }) {
             <div className="testimonial-top">
               <span className="testimonial-badge">
                 {isLatest && <span className="status-dot" aria-hidden="true" />}
+                <ArrowDownLeft size={16} aria-hidden="true" />
                 Withdrawal Successful
               </span>
               {mounted ? (
