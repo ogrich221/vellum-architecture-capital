@@ -1,4 +1,4 @@
 # Vellum Capital
-- [x] Review reference and create original brand imagery.
-- [x] Create the refined investment homepage and functional information controls.
-- [x] Verify desktop and mobile presentation and commit changes.
+- [x] Update the headline and supporting text exactly as supplied.
+- [x] Add a top-left ten-language selector with complete homepage translations and shareable language links.
+- [x] Test every language, reload behavior, translated opportunity details, and mobile presentation.
