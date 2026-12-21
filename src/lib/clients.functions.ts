@@ -25,7 +25,7 @@ export interface ClientProfile {
 
 export const getMyAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ profile: ClientProfile | null; isAdmin: boolean; availableBalance: number }> => {
+  .handler(async ({ context }): Promise<{ profile: ClientProfile | null; isAdmin: boolean; availableBalance: number; avatarUrl: string }> => {
     const [{ data, error }, admin, { data: authData }] = await Promise.all([
       context.supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", context.userId).maybeSingle(),
       isAdmin(context.supabase, context.userId),
@@ -33,7 +33,9 @@ export const getMyAccount = createServerFn({ method: "GET" })
     ]);
     if (error) throw new Error("Your profile could not be loaded");
     const availableBalance = parseAvailableBalance(authData.user?.user_metadata?.["available_balance"]);
-    return { profile: data, isAdmin: admin, availableBalance };
+    const rawAvatar = authData.user?.user_metadata?.["avatar_url"];
+    const avatarUrl = typeof rawAvatar === "string" ? rawAvatar : "";
+    return { profile: data, isAdmin: admin, availableBalance, avatarUrl };
   });
 
 export const updateMyProfile = createServerFn({ method: "POST" })

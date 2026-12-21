@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PasswordInput } from "@/components/PasswordInput";
 import { BrandLoadingScreen } from "@/components/BrandLoadingScreen";
 import { AppHeader } from "@/components/AppHeader";
+import { BalanceDisplay } from "@/components/BalanceDisplay";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
@@ -65,5 +66,28 @@ describe("AppHeader", () => {
 
     expect(screen.getByText("My profile")).toBeInTheDocument();
     expect(screen.queryByText("Admin dashboard")).not.toBeInTheDocument();
+  });
+});
+
+describe("BalanceDisplay", () => {
+  it("masks the balance by default and reveals it when clicking the eye button", () => {
+    render(<BalanceDisplay amount={14250.5} />);
+
+    expect(screen.getByText("$••••••")).toBeInTheDocument();
+    expect(screen.queryByText("$14,250.50")).not.toBeInTheDocument();
+
+    const toggle = screen.getByRole("button", { name: "Show balance" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(toggle);
+
+    expect(screen.getByText("$14,250.50")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide balance" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide balance" }));
+    expect(screen.getByText("$••••••")).toBeInTheDocument();
   });
 });
