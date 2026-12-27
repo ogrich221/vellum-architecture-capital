@@ -84,10 +84,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Vellum Capital" },
+      { title: "ZORVENTA CAPITAL" },
       { name: "description", content: "A thoughtful, global perspective on your financial future." },
-      { name: "author", content: "Vellum Capital" },
-      { property: "og:title", content: "Vellum Capital" },
+      { name: "author", content: "ZORVENTA CAPITAL" },
+      { property: "og:title", content: "ZORVENTA CAPITAL" },
       { property: "og:description", content: "A thoughtful, global perspective on your financial future." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

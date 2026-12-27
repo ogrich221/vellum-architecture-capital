@@ -1,4 +1,4 @@
-# Vellum Capital
+# ZORVENTA CAPITAL
 - [x] Client accounts: register, sign in (email and Google), sign out, password reset.
 - [x] Client profile page where each client views and edits their own details.
 - [x] Admin dashboard: list all clients, view details, suspend/reactivate, remove accounts.

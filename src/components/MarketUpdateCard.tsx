@@ -148,8 +148,8 @@ export function MarketUpdateCard() {
         <Globe2 size={17} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
         <p className="leading-relaxed">
           <strong className="font-medium text-foreground">Institutional desk note:</strong>{" "}
-          Developed-market equities and gold remain constructive as sovereign yields ease. Vellum
-          Capital portfolios maintain disciplined duration and liquidity buffers ahead of upcoming
+          Developed-market equities and gold remain constructive as sovereign yields ease. ZORVENTA
+          CAPITAL portfolios maintain disciplined duration and liquidity buffers ahead of upcoming
           central-bank policy windows.
         </p>
       </div>

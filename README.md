@@ -1,6 +1,6 @@
-# Vellum Architecture Capital
+# ZORVENTA CAPITAL
 
-http://vetexglobalinv.com create an investment website homepage for me from this i just provided use the name  Vellum Capital improve the homepage theme
+http://vetexglobalinv.com create an investment website homepage for me from this i just provided use the name  ZORVENTA CAPITAL improve the homepage theme
 
 This project was built with [Lovable](https://lovable.dev).
 

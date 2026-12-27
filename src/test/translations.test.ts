@@ -26,6 +26,6 @@ describe('Homepage language selection', () => {
     }
   });
   it('keeps unknown brand content unchanged instead of displaying a missing translation', () => {
-    for (const language of languages) expect(translate(language.code, 'VELLUM')).toBe('VELLUM');
+    for (const language of languages) expect(translate(language.code, 'ZORVENTA')).toBe('ZORVENTA');
   });
 });

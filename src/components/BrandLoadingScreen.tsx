@@ -22,14 +22,14 @@ export function BrandLoadingScreen({ forceVisible = false }: { forceVisible?: bo
       className="brand-loader"
       role="status"
       aria-live="polite"
-      aria-label="Loading Vellum Capital"
+      aria-label="Loading ZORVENTA CAPITAL"
     >
       <div className="brand-loader-inner">
-        <div className="brand" aria-label="Vellum Capital">
+        <div className="brand" aria-label="ZORVENTA CAPITAL">
           <svg className="brand-mark brand-mark-lg" viewBox="0 0 32 32" aria-hidden="true">
             <rect width="32" height="32" rx="7" fill="var(--primary)" />
             <path
-              d="M8 9.5l8 13 8-13"
+              d="M9 10h14L9 22h14"
               fill="none"
               stroke="var(--primary-foreground)"
               strokeWidth="3.2"
@@ -38,7 +38,7 @@ export function BrandLoadingScreen({ forceVisible = false }: { forceVisible?: bo
             />
           </svg>
           <span className="brand-name brand-name-lg">
-            VELLUM<span className="brand-caption">CAPITAL</span>
+            ZORVENTA<span className="brand-caption">CAPITAL</span>
           </span>
         </div>
         <div className="brand-loader-track" aria-hidden="true">

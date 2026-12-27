@@ -8,7 +8,7 @@ export function ReferAndEarnCard({ userId }: { userId: string }) {
   const [copied, setCopied] = useState(false);
   const code = referralCodeFromUserId(userId);
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://vellumcapital.com";
+    typeof window !== "undefined" ? window.location.origin : "https://vellum-architecture-capital.lovable.app";
   const referralUrl = `${origin}/auth?mode=register&ref=${encodeURIComponent(code)}`;
 
   async function handleCopy() {
@@ -26,8 +26,8 @@ export function ReferAndEarnCard({ userId }: { userId: string }) {
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
-          title: "Join Vellum Capital",
-          text: `Open your Vellum Capital client portfolio using my partner referral code (${code}).`,
+          title: "Join ZORVENTA CAPITAL",
+          text: `Open your ZORVENTA CAPITAL client portfolio using my partner referral code (${code}).`,
           url: referralUrl,
         });
         return;
@@ -54,7 +54,7 @@ export function ReferAndEarnCard({ userId }: { userId: string }) {
             Refer &amp; Earn
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Invite qualified investors to Vellum Capital and earn a{" "}
+            Invite qualified investors to ZORVENTA CAPITAL and earn a{" "}
             <strong className="font-medium text-foreground">5% partner allocation</strong> on
             verified mandate deposits.
           </p>

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { languages, getLanguage, translate } from '@/lib/translations';
 import { LiveTestimonials } from '@/components/LiveTestimonials';
 import { useSessionUser } from '@/lib/session-context';
-import architecture from '@/assets/vellum-architecture.asset.json';
+import architecture from '@/assets/zorventa-architecture.asset.json';
 
 const contact = 'contactsupport@charteredplatinumcargo.click';
 const opportunities = [
@@ -29,9 +29,9 @@ const differences = [
 export const Route = createFileRoute('/')({
   validateSearch: z.object({ lang: z.string().optional().catch('en') }),
   head: () => ({ meta: [
-    { title: 'Vellum Capital — Capital preservation meets disciplined growth.' },
+    { title: 'ZORVENTA CAPITAL — Capital preservation meets disciplined growth.' },
     { name: 'description', content: 'Institutional-grade brokerage, tailored market access, and transparent execution for discerning investors.' },
-    { property: 'og:title', content: 'Vellum Capital — Capital preservation meets disciplined growth.' },
+    { property: 'og:title', content: 'ZORVENTA CAPITAL — Capital preservation meets disciplined growth.' },
     { property: 'og:description', content: 'Capital preservation meets disciplined growth. Institutional-grade brokerage, tailored market access, and transparent execution for discerning investors.' },
     { property: 'og:type', content: 'website' },
     { name: 'twitter:card', content: 'summary_large_image' },
@@ -44,9 +44,9 @@ function Brand({ homeLabel }: { homeLabel: string }) {
     <a href="#top" className="brand" aria-label={homeLabel}>
       <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
         <rect width="32" height="32" rx="7" fill="var(--primary)" />
-        <path d="M8 9.5l8 13 8-13" fill="none" stroke="var(--primary-foreground)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 10h14L9 22h14" fill="none" stroke="var(--primary-foreground)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className="brand-name">VELLUM<span className="brand-caption">CAPITAL</span></span>
+      <span className="brand-name">ZORVENTA<span className="brand-caption">CAPITAL</span></span>
     </a>
   );
 }
@@ -80,11 +80,11 @@ function Homepage() {
 
       <header className="site-header">
         <div className="wrap header-inner">
-          <Brand homeLabel={t('Vellum Capital home')} />
+          <Brand homeLabel={t('ZORVENTA CAPITAL home')} />
           <nav aria-label={t('Main navigation')} className={menuOpen ? 'main-nav is-open' : 'main-nav'}>
             <a href="#approach" onClick={() => setMenuOpen(false)}>{t('Our approach')}</a>
             <a href="#opportunities" onClick={() => setMenuOpen(false)}>{t('Opportunities')}</a>
-            <a href="#why-vellum" onClick={() => setMenuOpen(false)}>{t('Why Vellum')}</a>
+            <a href="#why-zorventa" onClick={() => setMenuOpen(false)}>{t('Why ZORVENTA')}</a>
             {sessionUser ? <Link to="/account" onClick={() => setMenuOpen(false)}>{t('My account')}</Link> : <Link to="/auth" onClick={() => setMenuOpen(false)}>{t('Client sign in')}</Link>}
           </nav>
           <a className="header-contact" href={`mailto:${contact}`}>{t('Let’s talk')}{' '}<ArrowUpRight size={16} /></a>
@@ -100,14 +100,14 @@ function Homepage() {
               <h1 id="hero-title">{t('Capital preservation')}<br />{t('meets')}{' '}<em>{t('disciplined growth.')}</em></h1>
               <p className="hero-description">{t('Institutional-grade brokerage, tailored market access, and transparent execution for discerning investors.')}</p>
               <div className="hero-actions">
-                <a href={`mailto:${contact}?subject=Getting%20started%20with%20Vellum%20Capital`} className="button-primary">{t('Start your journey')}{' '}<ArrowUpRight size={18} /></a>
+                <a href={`mailto:${contact}?subject=Getting%20started%20with%20ZORVENTA%20CAPITAL`} className="button-primary">{t('Start your journey')}{' '}<ArrowUpRight size={18} /></a>
                 <a className="button-ghost" href="#approach">{t('Discover our approach')}{' '}<ArrowRight size={17} /></a>
               </div>
               <div className="hero-assurance"><ShieldCheck size={18} /><span>{t('Thoughtful investing. A long-term perspective.')}</span></div>
             </div>
 
             <div className="mandate-panel">
-              <div className="panel-bar"><span><span className="status-dot" />{t('THE VELLUM PHILOSOPHY')}</span><span className="panel-tag">{t('ILLUSTRATIVE')}</span></div>
+              <div className="panel-bar"><span><span className="status-dot" />{t('THE ZORVENTA PHILOSOPHY')}</span><span className="panel-tag">{t('ILLUSTRATIVE')}</span></div>
               <h3>{t('Built on perspective.')}<br /><em>{t('Focused on possibility.')}</em></h3>
               <svg viewBox="0 0 300 74" fill="none" preserveAspectRatio="none" aria-hidden="true">
                 <path d="M0 67H300M0 40H300M0 13H300" stroke="currentColor" strokeOpacity=".14" />
@@ -130,8 +130,8 @@ function Homepage() {
           <div className="approach-copy">
             <div className="eyebrow">{t('01 / OUR APPROACH')}</div>
             <h2>{t('Capital with purpose.')}<br /><em>{t('Possibility with perspective.')}</em></h2>
-            <p>{t('Your financial future deserves more than a short-term view. At Vellum Capital, our philosophy brings together careful research, a global outlook, and an understanding of what matters to you.')}</p>
-            <a className="text-link" href="#why-vellum">{t('The thinking behind Vellum')}{' '}<ArrowUpRight size={18} /></a>
+            <p>{t('Your financial future deserves more than a short-term view. At ZORVENTA CAPITAL, our philosophy brings together careful research, a global outlook, and an understanding of what matters to you.')}</p>
+            <a className="text-link" href="#why-zorventa">{t('The thinking behind ZORVENTA')}{' '}<ArrowUpRight size={18} /></a>
           </div>
         </section>
 
@@ -155,11 +155,11 @@ function Homepage() {
           </div>
         </section>
 
-        <section className="why-section" id="why-vellum">
+        <section className="why-section" id="why-zorventa">
           <div className="wrap">
             <div className="why-head">
-              <div><div className="eyebrow">{t('03 / THE VELLUM DIFFERENCE')}</div><h2>{t('Not just your capital.')}<br /><em>{t('Your bigger picture.')}</em></h2></div>
-              <div className="why-intro"><p>{t('A thoughtful partnership starts with the right questions.')}<br />{t('And a shared commitment to what lies ahead.')}</p><a className="button-dark" href={`mailto:${contact}?subject=Meet%20Vellum%20Capital`}>{t('Get to know Vellum')}{' '}<ArrowUpRight size={18} /></a></div>
+              <div><div className="eyebrow">{t('03 / THE ZORVENTA DIFFERENCE')}</div><h2>{t('Not just your capital.')}<br /><em>{t('Your bigger picture.')}</em></h2></div>
+              <div className="why-intro"><p>{t('A thoughtful partnership starts with the right questions.')}<br />{t('And a shared commitment to what lies ahead.')}</p><a className="button-dark" href={`mailto:${contact}?subject=Meet%20ZORVENTA%20CAPITAL`}>{t('Get to know ZORVENTA')}{' '}<ArrowUpRight size={18} /></a></div>
             </div>
             <div className="why-list">
               {differences.map(([title, text], index) => (
@@ -181,8 +181,8 @@ function Homepage() {
 
       <footer className="site-footer">
         <div className="wrap">
-          <div className="footer-top"><Brand homeLabel={t('Vellum Capital home')} /><p>{t('A considered approach.')}<br />{t('A world of possibility.')}</p><a href={`mailto:${contact}`}>{t('Contact our team')}{' '}<ArrowUpRight size={17} /></a></div>
-          <div className="footer-bottom"><span>© {new Date().getFullYear()}{' '}{t('Vellum Capital. All rights reserved.')}</span><span>{t('Invest with perspective.')}</span></div>
+          <div className="footer-top"><Brand homeLabel={t('ZORVENTA CAPITAL home')} /><p>{t('A considered approach.')}<br />{t('A world of possibility.')}</p><a href={`mailto:${contact}`}>{t('Contact our team')}{' '}<ArrowUpRight size={17} /></a></div>
+          <div className="footer-bottom"><span>© {new Date().getFullYear()}{' '}{t('ZORVENTA CAPITAL. All rights reserved.')}</span><span>{t('Invest with perspective.')}</span></div>
           <p className="disclaimer">{t('This website is for general information only and does not constitute financial advice or an offer to invest. Investments can lose value. Availability, fees, eligibility, and terms must be confirmed before making an investment decision.')}</p>
         </div>
       </footer>

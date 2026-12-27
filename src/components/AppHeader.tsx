@@ -7,12 +7,12 @@ import { HistoryNav } from "@/components/HistoryNav";
 
 export function BrandLink() {
   return (
-    <Link to="/" className="brand" aria-label="Vellum Capital home">
+    <Link to="/" className="brand" aria-label="ZORVENTA CAPITAL home">
       <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
         <rect width="32" height="32" rx="7" fill="var(--primary)" />
-        <path d="M8 9.5l8 13 8-13" fill="none" stroke="var(--primary-foreground)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 10h14L9 22h14" fill="none" stroke="var(--primary-foreground)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className="brand-name">VELLUM<span className="brand-caption">CAPITAL</span></span>
+      <span className="brand-name">ZORVENTA<span className="brand-caption">CAPITAL</span></span>
     </Link>
   );
 }

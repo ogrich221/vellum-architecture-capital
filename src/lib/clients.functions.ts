@@ -211,7 +211,7 @@ export const listClients = createServerFn({ method: "GET" })
         ...client,
         approval_status: meta?.approval_status ?? "approved",
         available_balance: meta?.available_balance ?? 0,
-        balances: meta?.balances,
+        ...(meta?.balances ? { balances: meta.balances } : {}),
         transactions: meta?.transactions ?? [],
         referred_by: meta?.referred_by ?? "",
       };
@@ -267,8 +267,8 @@ export const adjustClientBalance = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
     return adjustAccountBalance(context.userId, data.userId, data.operation, data.amount, data.wallet, {
-      narration: data.narration,
-      createdAt: data.createdAt,
+      ...(data.narration ? { narration: data.narration } : {}),
+      ...(data.createdAt ? { createdAt: data.createdAt } : {}),
     });
   });
 

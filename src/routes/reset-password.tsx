@@ -13,10 +13,10 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Choose a new password — Vellum Capital" },
-      { name: "description", content: "Set a new password for your Vellum Capital client account." },
-      { property: "og:title", content: "Choose a new password — Vellum Capital" },
-      { property: "og:description", content: "Set a new password for your Vellum Capital client account." },
+      { title: "Choose a new password — ZORVENTA CAPITAL" },
+      { name: "description", content: "Set a new password for your ZORVENTA CAPITAL client account." },
+      { property: "og:title", content: "Choose a new password — ZORVENTA CAPITAL" },
+      { property: "og:description", content: "Set a new password for your ZORVENTA CAPITAL client account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },

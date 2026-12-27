@@ -30,10 +30,10 @@ export const Route = createFileRoute("/auth")({
   },
   head: () => ({
     meta: [
-      { title: "Client sign in — Vellum Capital" },
-      { name: "description", content: "Sign in to your Vellum Capital client account or open a new one." },
-      { property: "og:title", content: "Client sign in — Vellum Capital" },
-      { property: "og:description", content: "Sign in to your Vellum Capital client account or open a new one." },
+      { title: "Client sign in — ZORVENTA CAPITAL" },
+      { name: "description", content: "Sign in to your ZORVENTA CAPITAL client account or open a new one." },
+      { property: "og:title", content: "Client sign in — ZORVENTA CAPITAL" },
+      { property: "og:description", content: "Sign in to your ZORVENTA CAPITAL client account or open a new one." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -157,7 +157,7 @@ function AuthPage() {
       <aside className="hidden flex-col justify-between gap-12 border-r border-border bg-deep p-12 lg:flex">
         <BrandLink />
         <div className="grid gap-8">
-          <h1 className="text-4xl leading-tight">Your Vellum<br /><em>client account.</em></h1>
+          <h1 className="text-4xl leading-tight">Your ZORVENTA<br /><em>client account.</em></h1>
           <ul className="grid gap-6">
             {points.map((point) => (
               <li key={point.title} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">

@@ -49,11 +49,11 @@ describe("PasswordInput", () => {
 });
 
 describe("BrandLoadingScreen", () => {
-  it("displays the Vellum Capital logo while loading", () => {
+  it("displays the ZORVENTA CAPITAL logo while loading", () => {
     render(<BrandLoadingScreen forceVisible />);
 
-    expect(screen.getByRole("status", { name: "Loading Vellum Capital" })).toBeInTheDocument();
-    expect(screen.getByText(/VELLUM/i)).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading ZORVENTA CAPITAL" })).toBeInTheDocument();
+    expect(screen.getByText(/ZORVENTA/i)).toBeInTheDocument();
     expect(screen.getByText(/CAPITAL/i)).toBeInTheDocument();
   });
 });

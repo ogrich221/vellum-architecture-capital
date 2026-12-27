@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 export interface SessionUser {
   id: string;
   email: string;
+  user_metadata?: Record<string, unknown>;
 }
 
 // undefined while the session is still being read, null when signed out.
@@ -19,7 +20,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      const next = session?.user ? { id: session.user.id, email: session.user.email ?? "" } : null;
+      const next = session?.user ? { id: session.user.id, email: session.user.email ?? "", user_metadata: session.user.user_metadata } : null;
       setUser((previous) => (previous?.id === next?.id && previous !== undefined ? previous : next));
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void router.invalidate();

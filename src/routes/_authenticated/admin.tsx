@@ -37,10 +37,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
   },
   head: () => ({
     meta: [
-      { title: "Client accounts — Vellum Capital" },
-      { name: "description", content: "Manage Vellum Capital client accounts." },
-      { property: "og:title", content: "Client accounts — Vellum Capital" },
-      { property: "og:description", content: "Manage Vellum Capital client accounts." },
+      { title: "Client accounts — ZORVENTA CAPITAL" },
+      { name: "description", content: "Manage ZORVENTA CAPITAL client accounts." },
+      { property: "og:title", content: "Client accounts — ZORVENTA CAPITAL" },
+      { property: "og:description", content: "Manage ZORVENTA CAPITAL client accounts." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -84,7 +84,7 @@ function initialsOf(name: string, email: string) {
   return letters.toUpperCase();
 }
 
-function StatusBadge({ status, approvalStatus }: { status: string; approvalStatus?: "pending" | "approved" }) {
+function StatusBadge({ status, approvalStatus }: { status: string; approvalStatus?: "pending" | "approved" | undefined }) {
   if (status === "suspended") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-0.5 text-xs font-medium text-destructive">
@@ -507,7 +507,7 @@ function AdminPage() {
           <DialogHeader>
             <DialogTitle className="!mt-0 !text-xl">Create client user</DialogTitle>
             <DialogDescription>
-              Provision a pre-approved Vellum Capital client profile with immediate portal access.
+              Provision a pre-approved ZORVENTA CAPITAL client profile with immediate portal access.
             </DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={handleCreateSubmit} noValidate>
@@ -673,8 +673,8 @@ function AdminPage() {
                     operation: balanceOp,
                     amount: parsedAmount,
                     wallet: balanceWallet,
-                    narration: balanceNarration.trim() || undefined,
-                    createdAt: balanceDateTime || undefined,
+                    ...(balanceNarration.trim() ? { narration: balanceNarration.trim() } : {}),
+                    ...(balanceDateTime ? { createdAt: balanceDateTime } : {}),
                   });
                 }}
               >

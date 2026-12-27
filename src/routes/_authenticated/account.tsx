@@ -64,10 +64,10 @@ const contact = "contactsupport@charteredplatinumcargo.click";
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
-      { title: "My profile — Vellum Capital" },
-      { name: "description", content: "View and update your Vellum Capital client profile." },
-      { property: "og:title", content: "My profile — Vellum Capital" },
-      { property: "og:description", content: "View and update your Vellum Capital client profile." },
+      { title: "My profile — ZORVENTA CAPITAL" },
+      { name: "description", content: "View and update your ZORVENTA CAPITAL client profile." },
+      { property: "og:title", content: "My profile — ZORVENTA CAPITAL" },
+      { property: "og:description", content: "View and update your ZORVENTA CAPITAL client profile." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -433,7 +433,7 @@ function AccountPage() {
               <div className="grid min-w-0 gap-1">
                 <div className="eyebrow">Client Portfolio</div>
                 <h1 className="truncate text-2xl sm:text-3xl">
-                  {form.full_name || "Welcome to Vellum Capital"}
+                  {form.full_name || "Welcome to ZORVENTA CAPITAL"}
                 </h1>
                 <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
                   <Mail size={14} className="shrink-0 text-primary" aria-hidden="true" />
@@ -844,7 +844,7 @@ function AccountPage() {
             <div className="eyebrow">Digital Asset Custody · Buy &amp; Deposit</div>
             <DialogTitle className="!mt-1 !text-xl">Deposit Funds</DialogTitle>
             <DialogDescription>
-              Choose a cryptocurrency to buy or transfer into your Vellum Capital custody wallet,
+              Choose a cryptocurrency to buy or transfer into your ZORVENTA CAPITAL custody wallet,
               then log your deposit notice.
             </DialogDescription>
           </DialogHeader>
