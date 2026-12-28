@@ -33,3 +33,5 @@ use the editor.
 - Use TanStack Start file-based routing and semantic design tokens in src/styles.css; this keeps navigation and the brand theme consistent.
 - Keep this homepage informational, with email contact and no investment processing or account simulation; financial transactions need separate verified services.
 - Client accounts use Lovable Cloud sign-in; `profiles` holds personal details only (no balances or transactions) and roles live in `user_roles`. Admin actions run in server functions that check `has_role` before using the service client; this keeps privileged changes off the browser.
+
+- Derive sitemap URLs from route staticData using src/lib/sitemap.ts; exclude private subtrees and account entry pages so only public content is discoverable.

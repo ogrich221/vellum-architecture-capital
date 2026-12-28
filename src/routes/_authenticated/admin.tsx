@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 type StatusFilter = "all" | "pending" | "active" | "suspended";
 
 export const Route = createFileRoute("/_authenticated/admin")({
+  staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): { q?: string; status?: "pending" | "active" | "suspended"; page?: number } => {
     const q = search["q"];
     const status = search["status"];

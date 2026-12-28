@@ -27,6 +27,7 @@ const differences = [
 ] as const;
 
 export const Route = createFileRoute('/')({
+  staticData: { sitemap: true },
   validateSearch: z.object({ lang: z.string().optional().catch('en') }),
   head: () => ({ meta: [
     { title: 'ZORVENTA CAPITAL — Capital preservation meets disciplined growth.' },

@@ -16,6 +16,7 @@ const contact = "contactsupport@charteredplatinumcargo.click";
 type Mode = "signin" | "register" | "forgot";
 
 export const Route = createFileRoute("/auth")({
+  staticData: { sitemap: false },
   validateSearch: (
     search: Record<string, unknown>,
   ): { mode?: "register" | "forgot"; pending?: string; ref?: string } => {
