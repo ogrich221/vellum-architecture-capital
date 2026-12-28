@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { languages, getLanguage, translate } from '@/lib/translations';
 import { LiveTestimonials } from '@/components/LiveTestimonials';
+import { JourneyForm } from '@/components/JourneyForm';
 import { useSessionUser } from '@/lib/session-context';
 import architecture from '@/assets/zorventa-architecture.asset.json';
 
@@ -58,6 +59,7 @@ function Homepage() {
   const language = getLanguage(search.lang);
   const t = (text: string) => translate(language, text);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [journeyOpen, setJourneyOpen] = useState(false);
   const [selected, setSelected] = useState<(typeof opportunities)[number] | null>(null);
   const sessionUser = useSessionUser();
   const [ready, setReady] = useState(false);
@@ -101,7 +103,7 @@ function Homepage() {
               <h1 id="hero-title">{t('Capital preservation')}<br />{t('meets')}{' '}<em>{t('disciplined growth.')}</em></h1>
               <p className="hero-description">{t('Institutional-grade brokerage, tailored market access, and transparent execution for discerning investors.')}</p>
               <div className="hero-actions">
-                <a href={`mailto:${contact}?subject=Getting%20started%20with%20ZORVENTA%20CAPITAL`} className="button-primary">{t('Start your journey')}{' '}<ArrowUpRight size={18} /></a>
+                <button type="button" disabled={!ready} onClick={() => setJourneyOpen(true)} className="button-primary">{t('Start your journey')}{' '}<ArrowUpRight size={18} /></button>
                 <a className="button-ghost" href="#approach">{t('Discover our approach')}{' '}<ArrowRight size={17} /></a>
               </div>
               <div className="hero-assurance"><ShieldCheck size={18} /><span>{t('Thoughtful investing. A long-term perspective.')}</span></div>
@@ -188,6 +190,7 @@ function Homepage() {
         </div>
       </footer>
 
+      <JourneyForm open={journeyOpen} onOpenChange={setJourneyOpen} locale={language} />
       <Dialog open={selected !== null} onOpenChange={open => { if (!open) setSelected(null); }}>
         <DialogContent className="investment-dialog" closeLabel={t('Close')}>
           <DialogHeader><div className="eyebrow">{t('A CONSIDERED PERSPECTIVE')}</div><DialogTitle>{t(selected?.title ?? '')}</DialogTitle><DialogDescription>{t(selected?.detail ?? '')}</DialogDescription></DialogHeader>

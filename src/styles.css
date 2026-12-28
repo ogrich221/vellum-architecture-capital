@@ -11,6 +11,51 @@
 
 @custom-variant dark (&:is(.dark *));
 
+.journey-dialog { max-width: 960px; width: calc(100% - 40px); padding: 0; gap: 0; grid-template-columns: 0.8fr 1.2fr; border-radius: 20px; overflow: hidden; max-height: 90dvh; overflow-y: auto; box-shadow: var(--shadow-panel); }
+.journey-intro { padding: 38px 30px; background: radial-gradient(ellipse at bottom left, color-mix(in oklab, var(--primary) 16%, transparent), transparent 70%), var(--deep); display: flex; flex-direction: column; }
+.journey-intro-copy { margin-top: 58px; }
+.journey-intro-copy h2 { font-family: var(--font-display); font-size: 30px; line-height: 1.3; letter-spacing: -1.1px; margin: 18px 0; }
+.journey-intro-copy h2 em { font-style: normal; color: var(--primary); }
+.journey-intro-copy p, .journey-footnote { font-size: 13px; line-height: 1.7; color: var(--muted-foreground); }
+.journey-stages { display: grid; gap: 18px; margin: 36px 0; font-size: 13px; }
+.journey-stages span { display: flex; align-items: center; gap: 12px; }
+.journey-stages svg { color: var(--primary); }
+.journey-footnote { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--border); }
+.journey-main { min-width: 0; padding: 40px 32px 32px; background: var(--card); }
+.journey-heading .eyebrow { font-size: 10px; margin-bottom: 14px; display: block; }
+.journey-heading h2 { font-family: var(--font-display); font-size: 25px; margin-bottom: 12px; }
+.journey-heading p { line-height: 1.6; font-size: 13px; }
+.journey-main fieldset { border: 0; padding: 0; margin: 25px 0; min-width: 0; }
+.journey-main legend { font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+.journey-main legend span { font-family: var(--font-mono); color: var(--primary); margin-right: 8px; font-size: 11px; }
+.journey-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.journey-field { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.journey-field label { font-size: 11px; color: var(--muted-foreground); }
+.journey-field input, .journey-field button[role=combobox] { height: 44px; width: 100%; min-width: 0; font-size: 13px; background: var(--background); border-radius: 8px; }
+.journey-field button[role=combobox] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journey-error { font-size: 11px; color: var(--destructive); line-height: 1.4; }
+.journey-submit { border-top: 1px solid var(--border); padding-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.journey-submit p { font-size: 11px; color: var(--muted-foreground); line-height: 1.6; }
+.journey-submit .button-primary { font-size: 12px; padding: 13px 16px; }
+.journey-country-search { position: sticky; top: 0; background: var(--popover); padding: 8px; z-index: 1; }
+.journey-countries { max-height: 300px; }
+.journey-no-results { padding: 12px; font-size: 13px; color: var(--muted-foreground); }
+.journey-review-icon { margin: 24px 0; display: grid; place-items: center; width: 45px; height: 45px; background: color-mix(in oklab, var(--primary) 12%, transparent); color: var(--primary); border-radius: 50%; }
+.journey-review dl > div { border-bottom: 1px solid var(--border); padding: 12px 0; }
+.journey-review dt { color: var(--muted-foreground); font-size: 11px; margin-bottom: 5px; }
+.journey-review dd { font-size: 14px; overflow-wrap: anywhere; }
+.journey-pending { font-size: 12px; line-height: 1.6; margin: 20px 0; color: var(--muted-foreground); }
+@media (max-width: 700px) {
+  .journey-dialog { width: calc(100% - 24px); grid-template-columns: minmax(0, 1fr); max-height: 92dvh; }
+  .journey-intro { padding: 25px 24px; }
+  .journey-intro-copy { margin-top: 22px; }
+  .journey-intro-copy h2 { font-size: 24px; margin: 12px 0 0; }
+  .journey-intro-copy p, .journey-stages, .journey-footnote { display: none; }
+  .journey-main { padding: 26px 24px; }
+  .journey-grid { grid-template-columns: minmax(0, 1fr); }
+  .journey-submit { align-items: stretch; flex-direction: column; }
+}
+
 /*
  * Design system definition.
  *
