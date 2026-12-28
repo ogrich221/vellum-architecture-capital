@@ -83,7 +83,10 @@ function Homepage() {
             </Select>
             <span className="sr-only" role="status" aria-live="polite">{languages.find(item => item.code === language)?.name}</span>
           </div>
-          <a className="utility-mail" href={`mailto:${contact}`}><Mail size={14} aria-hidden="true" /><span>{contact}</span></a>
+          <div className="utility-access">
+            <a className="utility-mail" href={`mailto:${contact}`}><Mail size={14} aria-hidden="true" /><span>{contact}</span></a>
+            <Link to="/admin" className="utility-admin"><ShieldCheck size={14} aria-hidden="true" />{t('Admin access')}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+          </div>
         </div>
       </div>
 

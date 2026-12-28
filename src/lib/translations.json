@@ -1,5 +1,6 @@
 {
   "es": {
+    "Admin access": "Acceso de administrador",
     "04 / OUR COMPANY PRIORITIES": "04 / PRIORIDADES DE NUESTRA EMPRESA",
     "Principles before promises.": "Principios antes que promesas.",
     "A clear framework for more considered investment conversations.": "Un marco claro para conversaciones de inversión más reflexivas.",
@@ -96,6 +97,7 @@
     "My account": "Mi cuenta"
   },
   "fr": {
+    "Admin access": "Accès administrateur",
     "04 / OUR COMPANY PRIORITIES": "04 / LES PRIORITÉS DE NOTRE ENTREPRISE",
     "Principles before promises.": "Les principes avant les promesses.",
     "A clear framework for more considered investment conversations.": "Un cadre clair pour des échanges plus réfléchis sur l’investissement.",
@@ -192,6 +194,7 @@
     "My account": "Mon compte"
   },
   "de": {
+    "Admin access": "Admin-Zugang",
     "04 / OUR COMPANY PRIORITIES": "04 / UNSERE UNTERNEHMENSPRIORITÄTEN",
     "Principles before promises.": "Grundsätze vor Versprechen.",
     "A clear framework for more considered investment conversations.": "Ein klarer Rahmen für durchdachte Anlagegespräche.",
@@ -288,6 +291,7 @@
     "My account": "Mein Konto"
   },
   "it": {
+    "Admin access": "Accesso amministratore",
     "04 / OUR COMPANY PRIORITIES": "04 / LE PRIORITÀ DELLA NOSTRA AZIENDA",
     "Principles before promises.": "Principi prima delle promesse.",
     "A clear framework for more considered investment conversations.": "Un quadro chiaro per conversazioni più ponderate sugli investimenti.",
@@ -384,6 +388,7 @@
     "My account": "Il mio account"
   },
   "pt": {
+    "Admin access": "Acesso de administrador",
     "04 / OUR COMPANY PRIORITIES": "04 / AS PRIORIDADES DA NOSSA EMPRESA",
     "Principles before promises.": "Princípios antes de promessas.",
     "A clear framework for more considered investment conversations.": "Uma estrutura clara para conversas mais ponderadas sobre investimentos.",
@@ -480,6 +485,7 @@
     "My account": "A minha conta"
   },
   "nl": {
+    "Admin access": "Beheerderstoegang",
     "04 / OUR COMPANY PRIORITIES": "04 / ONZE BEDRIJFSPRIORITEITEN",
     "Principles before promises.": "Principes vóór beloften.",
     "A clear framework for more considered investment conversations.": "Een helder kader voor weloverwogen gesprekken over beleggen.",
@@ -576,6 +582,7 @@
     "My account": "Mijn account"
   },
   "ru": {
+    "Admin access": "Вход администратора",
     "04 / OUR COMPANY PRIORITIES": "04 / ПРИОРИТЕТЫ НАШЕЙ КОМПАНИИ",
     "Principles before promises.": "Принципы важнее обещаний.",
     "A clear framework for more considered investment conversations.": "Понятная основа для взвешенного обсуждения инвестиций.",
@@ -672,6 +679,7 @@
     "My account": "Мой аккаунт"
   },
   "zh": {
+    "Admin access": "管理员入口",
     "04 / OUR COMPANY PRIORITIES": "04 / 我们的公司重点",
     "Principles before promises.": "原则先于承诺。",
     "A clear framework for more considered investment conversations.": "为更审慎的投资交流提供清晰框架。",
@@ -768,6 +776,7 @@
     "My account": "我的账户"
   },
   "ja": {
+    "Admin access": "管理者アクセス",
     "04 / OUR COMPANY PRIORITIES": "04 / 当社が重視すること",
     "Principles before promises.": "約束よりも原則を。",
     "A clear framework for more considered investment conversations.": "より慎重な投資の対話のための明確な枠組み。",
