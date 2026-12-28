@@ -1,8 +1,11 @@
 # ZORVENTA CAPITAL
-- [x] Client accounts: register, sign in (email and Google), sign out, password reset.
+- [x] Client accounts: Gmail/password registration, password sign-in, sign out, password recovery; social sign-up disabled.
 - [x] Client profile page where each client views and edits their own details.
 - [x] Admin dashboard: list all clients, view details, suspend/reactivate, remove accounts.
 - [x] Pre-authorize ogrichindeed@gmail.com for automatic admin access when its account is created.
 - [x] Check the profile page and admin dashboard while signed in as the designated admin.
 - [x] Journey form: branded personal/contact details and searchable country selector; checked desktop and phone.
-- [ ] Connect journey submissions after the owner chooses enquiry or account creation.
+- [x] Save journey enquiries securely, show them in the admin dashboard, and connect owner notifications.
+- [x] Tested enquiry submission, signed-in admin visibility, and owner email delivery; removed the test enquiry.
+- [x] Restrict new public registration to Gmail addresses with passwords; disabled social sign-up.
+- [x] Masked all passwords, checked forgotten-password access, and added protected approval checks with passing tests.

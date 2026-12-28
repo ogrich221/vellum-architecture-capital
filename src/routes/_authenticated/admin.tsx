@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CLIENTS_PAGE_SIZE, computeNextBalance, createClientSchema, MIN_PASSWORD_LENGTH, type ClientTransaction, type WalletKey } from "@/lib/account-rules";
 import { adjustClientBalance, approveClient, completeTransaction, createClient, listClients, removeClient, setClientStatus, updateTransaction, type ClientProfile } from "@/lib/clients.functions";
 import { AppHeader } from "@/components/AppHeader";
+import { JourneyEnquiries } from "@/components/JourneyEnquiries";
 import { PasswordInput } from "@/components/PasswordInput";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -318,6 +319,7 @@ function AdminPage() {
     <div className="min-h-screen bg-[radial-gradient(900px_420px_at_85%_-10%,oklch(0.78_0.15_158/0.12),transparent_70%),radial-gradient(700px_380px_at_8%_20%,oklch(0.6_0.118_184.7/0.09),transparent_65%)]">
       <AppHeader isAdmin />
       <main className="mx-auto grid max-w-6xl gap-7 px-5 py-8 sm:px-8 sm:py-10">
+        <JourneyEnquiries />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="grid gap-1.5">
             <div className="eyebrow">

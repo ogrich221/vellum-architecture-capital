@@ -5,6 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getCountries, journeySchema, type JourneyDetails } from '@/lib/journey-form';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { submitJourneyEnquiry } from '@/lib/journey.functions';
 
 const emptyDetails: JourneyDetails = { fullName: '', occupation: '', email: '', phone: '', country: '', city: '' };
 
@@ -13,6 +16,23 @@ export function JourneyForm({ open, onOpenChange, locale }: { open: boolean; onO
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [countrySearch, setCountrySearch] = useState('');
   const [review, setReview] = useState(false);
+  const [trap, setTrap] = useState('');
+  const [sent, setSent] = useState(false);
+  const queryClient = useQueryClient();
+  const send = useServerFn(submitJourneyEnquiry);
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const result = await send({ data: { ...journeySchema.parse(details), trap } });
+      if (!result.ok) throw new Error(result.error);
+      return result;
+    },
+    onSuccess: () => {
+      setSent(true);
+      setDetails(emptyDetails);
+      setTrap('');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'journey-enquiries'] });
+    },
+  });
   const countries = useMemo(() => getCountries(locale), [locale]);
   const filtered = countries.filter(country => country.name.toLocaleLowerCase(locale).includes(countrySearch.toLocaleLowerCase(locale)) || country.code.toLowerCase().includes(countrySearch.toLowerCase()));
   const update = (key: keyof JourneyDetails, value: string) => { setDetails(previous => ({ ...previous, [key]: value })); setErrors(previous => ({ ...previous, [key]: '' })); };
@@ -38,9 +58,10 @@ export function JourneyForm({ open, onOpenChange, locale }: { open: boolean; onO
         <p className="journey-footnote">No payment details or identity documents are requested here.</p>
       </aside>
       <div className="journey-main">
-        <div className="journey-heading"><span className="eyebrow">{review ? '02 / REVIEW' : '01 / INTRODUCTION'}</span><DialogTitle>{review ? 'Review your details' : 'Start your journey'}</DialogTitle><DialogDescription>{review ? 'Check your information before the next step. Nothing has been submitted.' : 'Your perspective starts with a few details. Fields are required unless marked optional.'}</DialogDescription></div>
-        {review ? <div className="journey-review"><div className="journey-review-icon"><Check size={24} /></div><dl>{[['Full name', details.fullName], ['Occupation', details.occupation || 'Not provided'], ['Email address', details.email], ['Contact number', details.phone], ['Country of residence', countries.find(country => country.code === details.country)?.name ?? details.country], ['City', details.city]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className="journey-pending" role="status">The next step is awaiting the site owner’s choice: send an enquiry or create a client account. Your details have not been sent or saved.</p><button type="button" className="button-ghost" onClick={() => setReview(false)}>Edit details</button></div>
+        <div className="journey-heading"><span className="eyebrow">{sent ? 'ENQUIRY RECEIVED' : review ? '02 / REVIEW' : '01 / INTRODUCTION'}</span><DialogTitle>{sent ? 'Thank you for your enquiry' : review ? 'Review your details' : 'Start your journey'}</DialogTitle><DialogDescription>{sent ? 'Your details have been saved for our team to review. No client account has been created.' : review ? 'Check your information before sending your enquiry.' : 'Your perspective starts with a few details. Fields are required unless marked optional.'}</DialogDescription></div>
+        {sent ? <div className="journey-review"><div className="journey-review-icon"><Check size={24} /></div><p className="journey-pending" role="status">Your enquiry has been received.</p><button type="button" className="button-primary" onClick={() => { onOpenChange(false); setSent(false); setReview(false); mutation.reset(); }}>Back to homepage</button></div> : review ? <div className="journey-review"><div className="journey-review-icon"><Check size={24} /></div><dl>{[['Full name', details.fullName], ['Occupation', details.occupation || 'Not provided'], ['Email address', details.email], ['Contact number', details.phone], ['Country of residence', countries.find(country => country.code === details.country)?.name ?? details.country], ['City', details.city]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className="journey-pending">By sending, you ask ZORVENTA CAPITAL to review these details and contact you about your enquiry. This does not create an account or make an investment.</p>{mutation.isError && <p className="journey-error" role="alert">Your enquiry could not be sent. Please try again.</p>}<div className="journey-submit"><button type="button" className="button-ghost" disabled={mutation.isPending} onClick={() => { setReview(false); mutation.reset(); }}>Edit details</button><button type="button" className="button-primary" disabled={mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? 'Sending enquiry…' : 'Send enquiry'} <ArrowRight size={17} /></button></div></div>
         : <form onSubmit={submit} noValidate>
+          <div hidden aria-hidden="true"><label htmlFor="journey-website">Website</label><input id="journey-website" tabIndex={-1} autoComplete="off" value={trap} onChange={event => setTrap(event.target.value)} maxLength={200} /></div>
           <fieldset><legend><span>01</span> Personal details</legend><div className="journey-grid">{field('fullName', 'Full name', 'text', 'name', 'Your full name')}{field('occupation', 'Occupation (optional)', 'text', 'organization-title', 'What you do')}</div></fieldset>
           <fieldset><legend><span>02</span> Contact details</legend><div className="journey-grid">{field('email', 'Email address', 'email', 'email', 'you@example.com')}{field('phone', 'Contact number', 'tel', 'tel', '+1 202 555 0123')}</div></fieldset>
           <fieldset><legend><span>03</span> Your location</legend><div className="journey-grid"><div className="journey-field"><Label htmlFor="journey-country">Country of residence</Label><Select value={details.country} onValueChange={value => update('country', value)} onOpenChange={() => setCountrySearch('')}><SelectTrigger id="journey-country" aria-invalid={Boolean(errors['country'])} aria-describedby={errors['country'] ? 'journey-country-error' : undefined}><SelectValue placeholder="Select your country" /></SelectTrigger><SelectContent className="journey-countries"><div className="journey-country-search"><Input aria-label="Search countries" placeholder="Search countries…" value={countrySearch} onChange={event => setCountrySearch(event.target.value)} onKeyDown={event => event.stopPropagation()} /></div>{filtered.map(country => <SelectItem key={country.code} value={country.code}>{country.name}</SelectItem>)}{filtered.length === 0 && <p className="journey-no-results">No countries found.</p>}</SelectContent></Select>{errors['country'] && <p className="journey-error" id="journey-country-error">{errors['country']}</p>}</div>{field('city', 'City', 'text', 'address-level2', 'Your city')}</div></fieldset>

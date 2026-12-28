@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireApprovedClient } from './client-access';
 import {
   CLIENTS_PAGE_SIZE,
   cleanSearchTerm,
@@ -59,7 +59,7 @@ function parseTransactions(raw: unknown): ClientTransaction[] {
 }
 
 export const getMyAccount = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .handler(
     async ({
       context,
@@ -101,7 +101,7 @@ const transactionInput = z.object({
 });
 
 export const submitClientTransaction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) => transactionInput.parse(input))
   .handler(async ({ data, context }): Promise<{ ok: true; transaction: ClientTransaction } | { ok: false; error: string }> => {
     const { data: authData, error: userError } = await context.supabase.auth.getUser();
@@ -152,7 +152,7 @@ export const submitClientTransaction = createServerFn({ method: "POST" })
   });
 
 export const updateMyProfile = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) => profileSchema.parse(input))
   .handler(async ({ data, context }): Promise<ClientProfile> => {
     const { data: profile, error } = await context.supabase
@@ -172,44 +172,44 @@ const listInput = z.object({
 });
 
 export const listClients = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) => listInput.parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
     const from = (data.page - 1) * CLIENTS_PAGE_SIZE;
     let query = context.supabase
       .from("profiles")
-      .select(PROFILE_COLUMNS, { count: "exact" })
+      .select(`${PROFILE_COLUMNS},account_approvals!inner(status)`, { count: "exact" })
       .order("created_at", { ascending: false })
       .order("id");
 
     if (data.status === "active" || data.status === "suspended") {
       query = query.eq("status", data.status);
     }
-    if (data.status !== "pending") {
-      query = query.range(from, from + CLIENTS_PAGE_SIZE - 1);
-    }
+    if (data.status === 'pending') query = query.eq('account_approvals.status', 'pending');
+    query = query.range(from, from + CLIENTS_PAGE_SIZE - 1);
     const term = cleanSearchTerm(data.q);
     if (term) query = query.or(`full_name.ilike."%${term}%",email.ilike."%${term}%"`);
 
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const count = () => context.supabase.from("profiles").select("id", { count: "exact", head: true });
-    const [rows, total, suspended, recent, metaMap] = await Promise.all([
+    const [rows, total, suspended, recent, metaMap, approvals] = await Promise.all([
       query,
       count(),
       count().eq("status", "suspended"),
       count().gte("created_at", since),
       getClientAuthMetaMap(),
+      context.supabase.from('account_approvals').select('user_id', { count: 'exact', head: true }).eq('status', 'pending'),
     ]);
-    if (rows.error || total.error || suspended.error || recent.error) {
+    if (rows.error || total.error || suspended.error || recent.error || approvals.error) {
       throw new Error("Client accounts could not be loaded");
     }
 
-    const enriched = ((rows.data ?? []) as ClientProfile[]).map((client) => {
+    const enriched = ((rows.data ?? []) as (ClientProfile & { account_approvals: { status: string } | { status: string }[] })[]).map((client) => {
       const meta = metaMap.get(client.id);
       return {
         ...client,
-        approval_status: meta?.approval_status ?? "approved",
+        approval_status: (Array.isArray(client.account_approvals) ? client.account_approvals[0]?.status : client.account_approvals.status) === 'approved' ? 'approved' as const : 'pending' as const,
         available_balance: meta?.available_balance ?? 0,
         ...(meta?.balances ? { balances: meta.balances } : {}),
         transactions: meta?.transactions ?? [],
@@ -223,14 +223,14 @@ export const listClients = createServerFn({ method: "GET" })
         : enriched;
 
     const pagedClients =
-      data.status === "pending" ? filtered.slice(from, from + CLIENTS_PAGE_SIZE) : filtered;
+      filtered;
 
-    const pendingCount = Array.from(metaMap.values()).filter((v) => v.approval_status === "pending").length;
+    const pendingCount = approvals.count ?? 0;
     const totalCount = total.count ?? 0;
     const suspendedCount = suspended.count ?? 0;
     return {
       clients: pagedClients,
-      matching: data.status === "pending" ? filtered.length : (rows.count ?? 0),
+      matching: rows.count ?? 0,
       currentUserId: context.userId,
       stats: {
         total: totalCount,
@@ -243,7 +243,7 @@ export const listClients = createServerFn({ method: "GET" })
   });
 
 export const approveClient = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) => z.object({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
@@ -251,7 +251,7 @@ export const approveClient = createServerFn({ method: "POST" })
   });
 
 export const adjustClientBalance = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) =>
     z
       .object({
@@ -273,7 +273,7 @@ export const adjustClientBalance = createServerFn({ method: "POST" })
   });
 
 export const updateTransaction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) =>
     z
       .object({
@@ -293,7 +293,7 @@ export const updateTransaction = createServerFn({ method: "POST" })
   });
 
 export const completeTransaction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) =>
     z.object({ userId: z.string().uuid(), transactionId: z.string().min(1) }).parse(input),
   )
@@ -303,7 +303,7 @@ export const completeTransaction = createServerFn({ method: "POST" })
   });
 
 export const setClientStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) =>
     z.object({ userId: z.string().uuid(), status: z.enum(["active", "suspended"]) }).parse(input),
   )
@@ -313,7 +313,7 @@ export const setClientStatus = createServerFn({ method: "POST" })
   });
 
 export const createClient = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) => createClientSchema.parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
@@ -321,7 +321,7 @@ export const createClient = createServerFn({ method: "POST" })
   });
 
 export const removeClient = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireApprovedClient])
   .inputValidator((input) => z.object({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);

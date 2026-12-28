@@ -45,14 +45,16 @@ function mockRoleLookup(isTargetAdmin: boolean) {
 
   const eqProfile = vi.fn().mockResolvedValue({ error: null });
   const updateProfile = vi.fn().mockReturnValue({ eq: eqProfile });
+  const updateApproval = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) });
 
   mockFrom.mockImplementation((table: string) => {
     if (table === "user_roles") return { select };
     if (table === "profiles") return { update: updateProfile };
+    if (table === 'account_approvals') return { update: updateApproval };
     return {};
   });
 
-  return { eqProfile, updateProfile };
+  return { eqProfile, updateProfile, updateApproval };
 }
 
 describe("Balance calculation rules", () => {
@@ -89,7 +91,7 @@ describe("Admin-to-user server operations", () => {
   });
 
   it("approves a pending user and sets profile status to active", async () => {
-    const { updateProfile } = mockRoleLookup(false);
+    const { updateProfile, updateApproval } = mockRoleLookup(false);
     mockGetUserById.mockResolvedValue({
       data: { user: { id: "client-1", user_metadata: { full_name: "Ada", approval_status: "pending" } } },
       error: null,
@@ -104,6 +106,7 @@ describe("Admin-to-user server operations", () => {
       user_metadata: { full_name: "Ada", approval_status: "approved" },
     });
     expect(updateProfile).toHaveBeenCalledWith({ status: "active" });
+    expect(updateApproval).toHaveBeenCalledWith({ status: 'approved' });
   });
 
   it("increases and decreases user available balance and rejects overdraw", async () => {

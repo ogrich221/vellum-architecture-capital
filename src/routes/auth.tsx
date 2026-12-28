@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSessionUser } from "@/lib/session-context";
 import { accountDestination, MIN_PASSWORD_LENGTH } from "@/lib/account-rules";
 import { BrandLink } from "@/components/AppHeader";
-import { GoogleButton } from "@/components/GoogleButton";
+import { publicRegistrationSchema } from "@/lib/access-rules";
 import { HistoryNav } from "@/components/HistoryNav";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
@@ -84,7 +84,8 @@ function AuthPage() {
         await navigate({ to: accountDestination(true), replace: true });
         return;
       }
-      if (user!.user_metadata?.["approval_status"] === "pending") {
+      const approval = await supabase.from('account_approvals').select('status').eq('user_id', user!.id).maybeSingle();
+      if (approval.error || approval.data?.status !== 'approved') {
         await supabase.auth.signOut();
         if (!cancelled) setSent("pending");
         return;
@@ -97,6 +98,7 @@ function AuthPage() {
 
   function switchMode(next: Mode) {
     setError("");
+    setPassword('');
     setSent("");
     void navigate({ to: ".", search: next === "signin" ? {} : { mode: next }, replace: true });
   }
@@ -110,8 +112,8 @@ function AuthPage() {
         const { error: failure } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (failure) setError(friendlyError(failure.message));
       } else if (mode === "register") {
-        if (fullName.trim().length < 2) return setError("Enter your full name.");
-        if (password.length < MIN_PASSWORD_LENGTH) return setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`);
+        const validation = publicRegistrationSchema.safeParse({ fullName, email, password });
+        if (!validation.success) return setError(validation.error.issues[0]?.message ?? 'Check your details.');
         const { data, error: failure } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -150,7 +152,7 @@ function AuthPage() {
     mode === "signin"
       ? "Sign in to view and manage your client profile."
       : mode === "register"
-        ? "It takes a minute. We'll email you a link to confirm your address."
+        ? "Register with your Gmail address and a password. Confirm your email, then wait for administrator approval."
         : "Enter your email and we'll send you a link to choose a new password.";
 
   return (
@@ -226,12 +228,12 @@ function AuthPage() {
                 {mode === "register" && (
                   <div className="grid gap-2">
                     <Label htmlFor="full-name">Full name</Label>
-                    <Input id="full-name" autoComplete="name" required value={fullName} onChange={(event) => setFullName(event.target.value)} />
+                    <Input id="full-name" autoComplete="name" maxLength={120} required value={fullName} onChange={(event) => setFullName(event.target.value)} />
                   </div>
                 )}
                 <div className="grid gap-2">
-                  <Label htmlFor="email">Email address</Label>
-                  <Input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+                    <Label htmlFor="email">{mode === 'register' ? 'Gmail address' : 'Email address'}</Label>
+                  <Input id="email" type="email" autoComplete="email" required maxLength={255} placeholder={mode === 'register' ? 'yourname@gmail.com' : undefined} value={email} onChange={(event) => setEmail(event.target.value)} />
                 </div>
                 {mode !== "forgot" && (
                   <div className="grid gap-2">
@@ -245,6 +247,7 @@ function AuthPage() {
                       id="password"
                       autoComplete={mode === "signin" ? "current-password" : "new-password"}
                       required
+                      maxLength={128}
                       minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
@@ -262,12 +265,7 @@ function AuthPage() {
                 <button type="button" className="inline-flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground" onClick={() => switchMode("signin")}>
                   <ArrowLeft size={15} aria-hidden="true" /> Back to sign in
                 </button>
-              ) : (
-                <>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-                  <GoogleButton />
-                </>
-              )}
+              ) : null}
             </>
           )}
         </div>

@@ -271,6 +271,8 @@ export async function approveAccount(actorId: string, targetId: string): Promise
     return { ok: false, error: "The account could not be approved. Please try again." };
   }
 
+  const approval = await supabaseAdmin.from('account_approvals').update({ status: 'approved' }).eq('user_id', targetId);
+  if (approval.error) return { ok: false, error: 'The account could not be approved. Please try again.' };
   const { error } = await supabaseAdmin.from("profiles").update({ status: "active" }).eq("id", targetId);
   if (error) {
     console.error("approveAccount", error.message);

@@ -26,25 +26,14 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 describe("PasswordInput", () => {
-  it("toggles password visibility when clicking the eye button", () => {
+  it("keeps passwords masked without a reveal control", () => {
     render(<PasswordInput id="test-password" placeholder="Enter password" />);
 
     const input = screen.getByPlaceholderText("Enter password") as HTMLInputElement;
-    const toggle = screen.getByRole("button", { name: "Show password" });
-
     expect(input.type).toBe("password");
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-
-    fireEvent.click(toggle);
-
-    expect(input.type).toBe("text");
-    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    fireEvent.change(input, { target: { value: 'PrivatePassword123' } });
     expect(input.type).toBe("password");
+    expect(screen.queryByRole('button', { name: 'Show password' })).not.toBeInTheDocument();
   });
 });
 

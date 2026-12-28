@@ -8,6 +8,27 @@
       "when": 1797874275782,
       "tag": "0000_client_accounts_and_admin_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798449608590,
+      "tag": "0001_create_journey_enquiries",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798449793950,
+      "tag": "0002_secure_client_approval_and_gmail_registration",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798449819157,
+      "tag": "0003_require_approval_for_profile_access",
+      "breakpoints": true
     }
   ]
 }
