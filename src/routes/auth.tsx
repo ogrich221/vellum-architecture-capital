@@ -129,10 +129,8 @@ function AuthPage() {
         if (failure) {
           setError(friendlyError(failure.message));
         } else {
-          if (data.session) {
-            await supabase.auth.signOut();
-          }
-          setSent("pending");
+          // With a session, the role check above routes the account; otherwise the email must be confirmed first.
+          if (!data.session) setSent("confirm");
         }
       } else {
         if (!email.trim()) return setError("Enter your email address.");
@@ -190,7 +188,7 @@ function AuthPage() {
                 {sent === "pending"
                   ? `Your client profile${email.trim() ? ` for ${email.trim()}` : ""} has been created and is waiting for administrator approval. You will be able to access your profile once approved.`
                   : sent === "confirm"
-                    ? `We sent a confirmation link to ${email.trim()}. Open it to activate your account, then sign in.`
+                    ? `We sent a confirmation link to ${email.trim()}. Open it to confirm your email, then sign in. New client accounts are reviewed by an administrator before access is granted.`
                     : `If an account exists for ${email.trim()}, a link to reset your password is on its way.`}
               </p>
               <Button variant="outline" className="bg-transparent" onClick={() => switchMode("signin")}>Back to sign in</Button>
