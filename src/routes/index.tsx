@@ -26,6 +26,12 @@ const differences = [
   ['Clarity at every step', 'Understand the opportunities, the risks, and the questions worth asking.'],
   ['Thinking for the long term', 'Look beyond market noise, with a patient and purposeful outlook.'],
 ] as const;
+const priorities = [
+  { icon: ShieldCheck, title: 'Risk before opportunity', text: 'Consider potential losses, liquidity, and suitability before pursuing growth.' },
+  { icon: Compass, title: 'Your objectives come first', text: 'Start with your goals, time horizon, and financial circumstances—not a one-size-fits-all strategy.' },
+  { icon: Globe2, title: 'Transparency over complexity', text: 'Ask for clear information on fees, terms, and risks before making a commitment.' },
+  { icon: Landmark, title: 'Thinking for the long term', text: 'Look beyond market noise, with a patient and purposeful outlook.' },
+] as const;
 
 export const Route = createFileRoute('/')({
   staticData: { sitemap: true },
@@ -162,13 +168,31 @@ function Homepage() {
           <div className="wrap">
             <div className="why-head">
               <div><div className="eyebrow">{t('03 / THE ZORVENTA DIFFERENCE')}</div><h2>{t('Not just your capital.')}<br /><em>{t('Your bigger picture.')}</em></h2></div>
-              <div className="why-intro"><p>{t('A thoughtful partnership starts with the right questions.')}<br />{t('And a shared commitment to what lies ahead.')}</p><a className="button-dark" href={`mailto:${contact}?subject=Meet%20ZORVENTA%20CAPITAL`}>{t('Get to know ZORVENTA')}{' '}<ArrowUpRight size={18} /></a></div>
+              <div className="why-intro"><p>{t('A thoughtful partnership starts with the right questions.')}<br />{t('And a shared commitment to what lies ahead.')}</p><a className="button-dark" href="#company-priorities">{t('Get to know ZORVENTA')}{' '}<ArrowRight size={18} /></a></div>
             </div>
             <div className="why-list">
               {differences.map(([title, text], index) => (
                 <div key={title}><span className="row-index">0{index + 1}</span><h3>{t(title)}</h3><p>{t(text)}</p></div>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="priorities-section" id="company-priorities" aria-labelledby="priorities-title">
+          <div className="wrap">
+            <div className="priorities-heading">
+              <div><div className="eyebrow">{t('04 / OUR COMPANY PRIORITIES')}</div><h2 id="priorities-title" tabIndex={-1}>{t('Principles before promises.')}</h2></div>
+              <p>{t('A clear framework for more considered investment conversations.')}</p>
+            </div>
+            <div className="priorities-grid">
+              {priorities.map((item, index) => (
+                <article className="priority-card" key={item.title}>
+                  <div className="priority-card-top"><item.icon size={26} strokeWidth={1.5} aria-hidden="true" /><span className="row-index">0{index + 1}</span></div>
+                  <h3>{t(item.title)}</h3><p>{t(item.text)}</p>
+                </article>
+              ))}
+            </div>
+            <div className="priorities-footer"><p><ShieldCheck size={20} aria-hidden="true" />{t('All investments carry risk. Capital is at risk and returns are not guaranteed.')}</p><a className="text-link" href={`mailto:${contact}?subject=Discuss%20ZORVENTA%20CAPITAL%20priorities`}>{t('Discuss with our team')}{' '}<ArrowUpRight size={18} /></a></div>
           </div>
         </section>
 
